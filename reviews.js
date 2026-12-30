@@ -3,7 +3,7 @@
 {
   const PROJECT = '';
   const BASE = globalThis.REVIEWS_TEST_URL || 'https://firestore.googleapis.com/v1', open = PROJECT || globalThis.REVIEWS_TEST_URL;
-  const DOCS = `${BASE}/projects/${PROJECT}/databases/(default)/documents`, SENT = 'scoundrels-reviewed';
+  const DOCS = `${BASE}/projects/${PROJECT}/databases/(default)/documents`, SENT = 'crabbeard-reviewed';
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
   const box = el('dialog'); box.id = 'reviews'; document.body.append(box);
