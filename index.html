@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidehold</title>
+<meta name="description" content="A free turn-based pirate strategy game. Claim ports, build your crew and trap rivals before the tide comes in.">
+<meta property="og:type" content="website"><meta property="og:title" content="Tidehold"><meta property="og:description" content="A free turn-based pirate strategy game. Claim ports, build your crew and trap rivals before the tide comes in.">
+<meta property="og:url" content="https://carsongelatka.github.io/tidehold/"><meta property="og:image" content="https://carsongelatka.github.io/tidehold/share.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Tidehold"><meta name="mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d6a77">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Skranji:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--sea:#0d6a77;--wood:#3b2216;--plank:#5d3823;--seam:#28150c;--gold:#ffd35c;--paper:#f6e6bf;--ink:#33190f;--red:#c5301f;--show:"Skranji","Trebuchet MS",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:#fff;font:600 16px/1.4 Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.big{font-family:var(--show);font-weight:700;line-height:1.05;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;border-radius:10px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.main{background:var(--red);color:#fff;font:700 19px/1 var(--show);padding:0 18px;min-height:50px;box-shadow:inset 0 -5px 0 #8a1c10,inset 0 0 0 2px #ffffff2e}
+.main:active{transform:translateY(2px)}
+.soft{background:var(--plank);padding:0 14px;font-weight:800;box-shadow:inset 0 -4px 0 #0004}
+.gild{background:var(--gold);color:var(--ink);font:700 16px/1.1 var(--show);padding:4px 12px;box-shadow:inset 0 -4px 0 #c98a12}
+.gild small{display:block;font:800 13px/1.2 Nunito,sans-serif}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+.planks{background:repeating-linear-gradient(0deg,var(--wood) 0 34px,var(--seam) 34px 36px)}
+.me{--c:#e8402c;--d:#96200f;--l:#ffd9cc}.foe{--c:#474d86;--d:#1f2247;--l:#cdd3ff}.none{--c:#cbb48a;--d:#8a734b;--l:#fff}
+
+/* Title screen */
+#home{height:100%;overflow-y:auto;display:grid;grid-template-rows:minmax(270px,1fr) auto}
+#poster{position:relative;overflow:hidden;background:#ffb36b}
+#poster svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#poster div{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));color:var(--ink);max-width:215px}
+#poster h1{font-size:clamp(46px,13vw,66px)}
+#poster p{font-weight:800;margin-top:4px;line-height:1.25}
+#menu{padding:14px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#menu>div{display:grid;gap:11px;max-width:600px;margin-inline:auto}
+#play{min-height:56px;font-size:22px}
+#crew{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:3px 14px 6px 6px;font-size:14px;line-height:1.2;font-weight:600}
+#crew svg{width:44px;height:46px}#crew b{font:700 17px/1.1 var(--show);display:block}
+#modes button{min-height:44px}#modeNote{margin:7px 2px 0;font-size:14px;line-height:1.3;color:#f4e4c4}
+#isles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#isles button{background:var(--sea);padding:5px 4px 7px;display:grid;justify-items:center;gap:1px;font-weight:800;font-size:13px;line-height:1.1;box-shadow:inset 0 -4px 0 #0003;align-content:start}
+#isles svg{width:min(100%,58px);height:auto;display:block}
+#isles button:disabled{background:var(--plank);opacity:.65}
+.stars{display:flex;gap:2px;height:14px;align-items:center}.stars svg{width:14px!important}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Battle screen */
+#game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top,0px)}
+#top{padding:8px max(12px,env(safe-area-inset-right,0px)) 4px max(12px,env(safe-area-inset-left,0px));display:grid;gap:6px;width:100%;max-width:560px;margin-inline:auto}
+.row{display:flex;align-items:center;gap:10px}
+#top h2{font-size:20px;flex:1;white-space:nowrap}#top h2 span{display:block;overflow:hidden;text-overflow:ellipsis}
+#top h2 small{display:block;font:800 14px/1.2 Nunito,sans-serif}
+#back{width:44px;display:grid;place-items:center;background:var(--wood)}
+#hide{display:none}
+#gold{display:flex;align-items:center;gap:6px;background:var(--wood);border-radius:10px;padding:0 12px;height:44px;font:700 20px/1 var(--show)}
+#gold small{font:800 14px/1 Nunito,sans-serif;color:var(--gold)}
+#race{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13.5px;font-weight:800;line-height:1.2}
+#race span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#race .foe{text-align:right}
+.loot{display:flex;align-items:center;gap:2px;margin-top:3px}.loot b{font:700 14px/1 var(--show);margin-inline:3px}
+.loot i{flex:1;height:10px;max-width:14px;border-radius:4px 4px 2px 2px;background:#00000045}
+.loot i.soon{box-shadow:inset 0 0 0 2px var(--gold)}
+.loot i.on{background:linear-gradient(var(--gold) 0 45%,#7a4a1e 45% 55%,#c98a12 55%);box-shadow:0 0 0 1.5px var(--c)}
+#race .foe .loot{flex-direction:row-reverse}
+#tide{position:relative;height:32px;border-radius:8px;overflow:hidden;background:#ffd9a0}
+#tide svg{position:absolute;inset:0;width:100%;height:100%}
+#tide b{position:absolute;inset:0 auto 0 0;width:12.5%;border:3px solid var(--ink);border-radius:8px}
+#say{font-weight:800;font-size:14px;line-height:1.2}
+#sea{position:relative;display:grid;place-items:center;overflow:hidden}
+#board{width:100%;height:100%;display:block;max-width:620px;outline:none!important}
+/* The storm: a darker sea and driving rain over the map, never in the way of taps. */
+#sea::after{content:"";position:absolute;inset:-80px;pointer-events:none;opacity:0;transition:opacity .8s;background:repeating-linear-gradient(105deg,#fff0 0 26px,#dff6ff5c 26px 27.5px),#0b1c3a42;}#sea.storm::after{opacity:1;animation:rain .55s linear infinite}@keyframes rain{from{transform:translate(0,0)}to{transform:translate(-28.500px,0)}}
+#toast{z-index:1;position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:var(--wood);box-shadow:0 0 0 3px var(--gold);padding:11px 20px;border-radius:12px;font-size:23px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+#dock{padding:8px max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));display:grid;justify-items:center;border-top:4px solid #8a5a34}
+#dock>*{width:100%;max-width:560px}
+#panel{height:112px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+#hint{font-size:15px;line-height:1.25}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:7px}
+.cards button{background:var(--plank);display:grid;grid-template-columns:auto auto;justify-content:center;gap:3px;align-items:center;padding:3px 2px 6px;height:58px;font-size:13px;font-weight:800;line-height:1.15;text-align:left;box-shadow:inset 0 -4px 0 #0004}
+.cards [aria-disabled=true]{opacity:.5}
+#shop .buy{grid-template:minmax(0,1fr) 21px/28px minmax(0,1fr);padding:2px 3px 6px;gap:1px 2px;height:60px}#shop svg{width:28px;height:30px}#shop b{grid-column:1/3;justify-content:center;height:100%;border-radius:6px;background:var(--gold);color:var(--ink);font-size:14px}#shop b svg{width:13px;height:13px}
+#shop.open .buy:not([aria-disabled=true]){box-shadow:inset 0 -4px 0 #0004,0 0 0 2px var(--gold)}
+.cards.build button{display:block;text-align:center;height:70px;padding:5px 4px 8px}
+.cards.build small{display:block;font-size:13px;font-weight:600;line-height:1.15}
+.cards svg{width:32px;height:42px}
+.cards b{display:flex;align-items:center;gap:3px;font:700 16px/1.1 var(--show);color:var(--gold)}
+.cards.build b{justify-content:center;color:#fff}
+.cards b svg{width:13px;height:13px}
+.cards [aria-pressed=true]{outline:3px solid var(--gold)}
+.info{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:9px;align-items:center}
+.info.wide{grid-template-columns:minmax(0,1fr) auto}
+.info>svg{width:52px;height:62px}
+.info h3{font-size:19px}.info p{font-size:14px;line-height:1.22}
+.info strong{font-weight:800;color:var(--gold)}
+.info h3 small{font:800 12.5px/1 Nunito,sans-serif;color:var(--gold);margin-left:6px}
+.chip{width:19px;height:19px;vertical-align:-4px;margin:0 2px 0 4px}.chip text,.ground text{font-family:var(--show);font-weight:700;text-anchor:middle}
+.bar s{background:#e5392a}
+/* Attack preview: your unit above, the enemy below. Phones drop the heading and sentence to fit the short panel. */
+.side{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;align-items:center}.side>svg{width:38px;height:46px}.side+.side{margin-top:5px}
+.side h4{display:flex;align-items:center;margin:0;font:800 13.5px/1.2 Nunito,sans-serif;white-space:nowrap}.side h4 span{overflow:hidden;text-overflow:ellipsis}.side h4 .chip{flex:none}.side em{margin-left:auto;padding-left:2px;letter-spacing:-.2px;font-style:normal;color:#ffb066}.side .bar{line-height:1.15}.side .chip{width:15px;height:15px;margin:0 0 0 2px}
+.duel h3,.duel p{display:none}
+.info h3 .mend{color:#ff9d9d}.alert{font-weight:800;color:#ffb066}.alert.safe{color:#a9d4ff}.alert.hid{color:#a8e88b}
+.bar{display:grid;grid-template-columns:46px minmax(0,1fr) 38px;gap:6px;align-items:center;font-size:13.5px;font-weight:800;line-height:1.25}
+.bar i{display:flex;height:10px;border-radius:5px;background:#00000059;overflow:hidden}.bar u{display:block;height:100%;border-radius:5px}.bar b{font-weight:800}
+/* Five to hire: on narrow panels the picture sits beside the price so all five fit in one row. */
+@media(max-width:759px),(max-height:599px){#shop.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#shop.five .buy{grid-template:18px minmax(0,1fr)/23px minmax(0,1fr);padding:3px 3px 7px;gap:1px 2px;text-align:center;justify-content:stretch}#shop.five .buy>span{grid-area:1/1/2/3}#shop.five .buy>svg{grid-area:2/1;width:23px;height:26px}#shop.five b{grid-area:2/2;font-size:15px;gap:2px}#shop.five b span{display:none}#shop.five [aria-pressed=true]>svg{display:none}#shop.five [aria-pressed=true] b{grid-area:2/1/3/3}}
+#shop b{padding:0 6px}#shop.five b{min-width:0}#shop b span{white-space:pre}
+@media(max-width:759px),(max-height:599px){#shop.five b{padding:0 2px}}
+#keys .soft{padding:0 10px;white-space:nowrap}#end{padding:0 6px;white-space:nowrap;font-size:18px}#keys{display:grid;grid-template-columns:auto auto auto 1fr;gap:7px;margin-top:8px}
+
+/* Board pieces */
+.wet{transition:opacity .9s}.low .wet{opacity:0}
+.unit{transition:transform .15s linear}.unit.air{transition:transform .5s ease-in-out}
+.unit.ready .body{animation:bob 1.1s ease-in-out infinite alternate}
+.unit.cloak{opacity:0}.unit.lurk .body{opacity:.7}
+.unit.gone{opacity:0;transition:opacity .35s}
+.unit.sink .body{transform:translateY(16px);transition:transform .6s}
+.unit .ring,.unit .spark{opacity:0}.unit.ready .ring,.unit.primed .spark{opacity:1}
+.unit text,.fx{font-family:var(--show);font-weight:700;text-anchor:middle}
+.fx{animation:rise 1s ease-out forwards;font-size:20px;paint-order:stroke;stroke:#28150c;stroke-width:5px;stroke-linejoin:round}
+.boom{animation:boom .45s ease-out forwards;transform-box:fill-box;transform-origin:center}
+.warn{animation:warn .8s ease-in-out infinite alternate}
+.hit{fill:transparent;cursor:pointer}
+#poster .swell{animation:swell 6s ease-in-out infinite alternate}#poster .sail{animation:swell 5s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-2.5px)}}
+@keyframes rise{from{transform:translateY(0)}70%{opacity:1}to{transform:translateY(-26px);opacity:0}}
+@keyframes boom{from{transform:scale(.2);opacity:1}to{transform:scale(1.2);opacity:0}}
+@keyframes warn{from{opacity:.25}to{opacity:.95}}
+@keyframes swell{to{transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}.unit,.unit.air,.wet{transition:none}.warn{animation:none}}
+
+dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padding:20px 18px 18px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;box-shadow:inset 0 0 0 3px #b98a4a}
+dialog::backdrop{background:#1a0d07cc}
+dialog h2{font-size:30px;margin-bottom:6px}
+dialog h3{font-size:19px;margin:14px 0 3px}
+dialog p+p{margin-top:8px}
+dialog .main,dialog .soft{width:100%}
+dialog .soft{background:#e2c78c;color:var(--ink)}
+.stack{display:grid;gap:9px;margin-top:16px}
+.fallen{margin:10px 0}.fallen span{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;align-items:center}.fallen svg{width:36px;height:35px}.fallen em{font-style:normal}
+.star3{display:flex;gap:6px;margin:8px 0}.star3 svg{width:44px;height:44px}
+.unitrow{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;font-size:15px;line-height:1.3}
+.unitrow svg{width:46px;height:56px}
+.choice{display:grid;gap:9px;margin-top:12px}
+.choice button{background:#e9d09a;text-align:left;padding:9px 12px 12px;box-shadow:inset 0 -4px 0 #0002;font-size:15px;line-height:1.3;display:grid;gap:1px;width:100%}
+.choice button.pic{grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:center}
+.choice svg{width:58px;height:66px}.choice b{font:700 19px/1.15 var(--show);display:block}
+.pick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.pick button{background:#e2c78c;font-weight:800;font-size:15px}
+.pick [aria-pressed=true]{background:var(--sea);color:#fff}
+#preview{display:grid;justify-items:center;background:var(--sea);border-radius:10px;padding:8px;margin-top:8px}#preview svg{width:112px;height:auto}
+
+@media(max-width:759px){.info h3:has(.mend){font-size:16px;white-space:nowrap}.info h3 .mend{margin-left:3px}.mend span,.info:has(.gild) .mend.later{display:none}}
+@media(max-height:650px) and (max-width:759px){#panel{height:106px}.info p{font-size:13px;line-height:1.15}.info .gild{font-size:14px;padding:4px 9px}#dock{padding-top:4px}#keys{margin-top:4px}.main,#keys .soft{min-height:44px}#top{gap:4px;padding-top:4px}#tide{height:24px}}
+@media(min-width:760px){
+  #home{grid-template:100%/minmax(0,1.2fr) minmax(360px,1fr)}
+  #menu{display:grid;align-content:center;overflow-y:auto;padding:24px}#menu>div{width:100%}
+  #poster div{left:32px;top:28px;max-width:320px}#poster h1{font-size:84px}#poster p{font-size:19px}
+  #game{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px;background:linear-gradient(90deg,transparent calc(100% - 380px),var(--wood) 0)}
+  #sea{grid-area:1/1/3/2}#top{grid-area:1/2;padding:18px 18px 0;gap:12px;max-width:none}#dock{grid-area:2/2;align-content:space-between;padding:18px;border:0;background:none}
+  #back,#gold{background:var(--plank)}
+  #panel{height:auto;min-height:200px;justify-content:flex-start;gap:14px}#shop{grid-template-columns:1fr 1fr}#shop .buy{height:84px;font-size:16px;grid-template:minmax(0,1fr) 28px/40px auto;padding:4px 8px 10px}#shop svg{width:38px;height:40px}#shop b{font-size:17px}
+  #hide{display:grid;place-items:center;width:44px;flex:none;background:var(--plank)}#top h2{white-space:normal}
+  /* Panel hidden: a slim rail keeps the turn buttons and any special or attack button in reach. */
+  #game.slim{grid-template-columns:minmax(0,1fr) 116px;background:linear-gradient(90deg,transparent calc(100% - 116px),var(--wood) 0)}
+  .slim #top,.slim #dock{padding:18px 10px}.slim #top>:not(.row),.slim #top .row>:not(#hide),.slim #panel>:not(.info):not(#shop.open),.slim .info>:not(button){display:none}
+  .slim #top .row{display:flex;justify-content:flex-end}.slim #hide svg{transform:scaleX(-1)}
+  .slim #panel{min-height:0}.slim #shop.open{grid-template-columns:1fr;gap:6px}.slim #shop .buy{height:62px;font-size:14px;grid-template:minmax(0,1fr) 21px/28px minmax(0,1fr);padding:2px 5px 7px}.slim #shop svg{width:28px;height:30px}.slim #shop b{font-size:15px}.slim #shop b svg{width:13px;height:13px}.slim .info{display:block}.slim .info button{width:100%;min-height:50px;padding:4px 6px}
+  .slim #keys{display:grid;grid-template-columns:1fr;gap:8px}.slim #keys button{width:100%;padding:0 4px;min-height:44px}.slim #board{max-width:none}
+}
+/* Tall enough for the roomy attack preview beside the map. */
+@media(min-width:760px) and (min-height:600px){
+  .duel h3,.duel p{display:block}.duel.info{grid-template-columns:1fr;gap:16px}.duel p{margin-top:12px}.side{grid-template-columns:60px minmax(0,1fr);margin-top:12px}.side>svg{width:60px;height:72px}.side+.side{margin-top:12px;border-top:2px solid var(--plank);padding-top:12px}.side h4{font-size:17px}.side .bar{line-height:1.5}
+}
+/* Shorter windows: smaller hire cards, so the third row stays clear of the turn buttons. */
+@media(min-width:760px) and (min-height:600px) and (max-height:700px){#shop .buy{height:64px;grid-template:minmax(0,1fr) 23px/32px auto;padding:2px 8px 8px}#shop svg{width:30px;height:32px}.slim:has(#shop.open) :is(#undo,#next){display:none}}
+/* Phones held sideways: tighten the side panel so the turn buttons stay on screen. */
+@media(min-width:760px) and (max-height:599px){
+  #top{padding:10px 14px 0;gap:6px}#tide{height:24px}#dock{padding:8px 14px 10px}#panel{min-height:0;gap:6px}#keys{margin-top:4px}.main,#keys .soft{min-height:44px}
+  #shop{grid-template-columns:repeat(4,1fr)}#shop .buy{height:60px;font-size:13px;grid-template:minmax(0,1fr) 21px/28px minmax(0,1fr);padding:2px 3px 6px}#shop svg{width:28px;height:30px}#shop b{font-size:14px}.slim #top,.slim #dock{padding:10px}.slim #keys{gap:6px}.slim:has(#shop.open) :is(#undo,#next),.slim #shop .buy>svg{display:none}.slim #shop.open{gap:4px}.slim #shop .buy{height:44px;grid-template:minmax(0,1fr) 19px/1fr;padding:1px 4px 4px;text-align:center}.slim #shop b{grid-column:1}.slim .info button{min-height:44px}
+  .slim #shop.five.open{grid-template-columns:1fr;gap:4px}.slim:has(#shop.five.open) :is(#end,#spent){display:none}
+  .slim #shop.five .buy{grid-template:minmax(0,1fr) 19px/1fr;padding:1px 4px 4px}.slim #shop.five .buy>span{grid-area:1/1}.slim #shop.five b,.slim #shop.five [aria-pressed=true] b{grid-area:2/1}
+}
+/* Hire cards: the info button sits on the card's top right corner. */
+.card{position:relative;min-width:0}.card .buy{width:100%}
+#shop .about{position:absolute;top:-9px;right:-7px;width:32px;height:32px;min-height:0;display:grid;place-items:center;background:none;box-shadow:none;padding:0}
+.about i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:var(--ink);font:italic 700 14px/1 Georgia,serif;box-shadow:0 0 0 2px var(--wood)}
+@media(max-width:759px),(max-height:599px){#shop .about{top:-17px;right:-11px}.about i{width:16px;height:16px;font-size:12px}#panel:has(#shop.five){gap:9px}}
+@media(min-width:760px){.slim #shop .about{top:-15px;right:-10px}.slim .about i{width:17px;height:17px;font-size:12.5px}}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0;font-size:16px}.stats dt{font-weight:800}.stats dd{margin:0}
+#keys #hire.glow{background:var(--gold);color:var(--ink);box-shadow:inset 0 -4px 0 #c98a12}
+#spent{grid-column:1/-1;text-align:center;font:700 17px/1.2 var(--show);color:var(--gold)}#spent[hidden]{display:none}
+@media(max-width:759px){#dock{position:relative}#spent{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:auto;white-space:nowrap;background:var(--wood);box-shadow:0 0 0 2px var(--gold);border-radius:12px;padding:3px 14px;font-size:15px;pointer-events:none}}
+#modes button{background:var(--plank);color:#fff}#modes [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+</style>
+</head>
+<body>
+<main id="home">
+  <section id="poster">
+    <svg id="art" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    <div><h1>Tidehold</h1><p>Plunder the islands before the sea takes your crew.</p></div>
+  </section>
+  <section id="menu" class="planks"><div>
+    <button class="main" id="play">Play</button>
+    <button class="soft" id="crew"></button>
+    <div><div id="modes" class="pick" role="group" aria-label="Campaign difficulty"></div><p id="modeNote" aria-live="polite"></p></div>
+    <div id="isles"></div>
+    <div class="two"><button class="soft" id="skirmish">Skirmish</button><button class="soft" id="rules">How to play</button></div>
+  </div></section>
+</main>
+
+<main id="game" hidden>
+  <header id="top">
+    <div class="row">
+      <button id="back" aria-label="Pause and menu"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <h2><span id="title"></span><small id="round"></small></h2>
+      <div id="gold"></div>
+      <button id="hide"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 4l7 7-7 7M12 4l7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="race"><div class="me"><span id="mine"></span><div class="loot"></div></div><div class="foe"><span id="theirs"></span><div class="loot"></div></div></div>
+    <div id="tide"><svg viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"></svg><b></b></div>
+    <p id="say" aria-live="polite"></p>
+  </header>
+  <section id="sea">
+    <svg id="board" viewBox="-6 -18 376 450" tabindex="0" role="application" aria-label="Battle map. Use arrow keys to move the cursor and Enter to tap a tile."></svg>
+    <div id="toast" class="big" role="status"></div>
+  </section>
+  <footer id="dock" class="planks">
+    <div id="panel"></div>
+    <div id="keys"><p id="spent" role="status" hidden>No moves left</p><button class="soft" id="undo">Undo</button><button class="soft" id="next">Next unit</button><button class="soft" id="hire">Hire</button><button class="main" id="end">End turn</button></div>
+  </footer>
+</main>
+
+<dialog id="box"></dialog>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
