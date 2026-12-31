@@ -14,7 +14,7 @@ const BEYOND = XY.map((_, a) => Object.fromEntries(NEAR[a].map(b => { const [q, 
 
 const UNITS = {
   S: { name: 'Cutlass', cost: 4, hp: 10, atk: 5, mv: 2, rng: 1, note: 'Deals 3 extra damage when it attacks a Parrot.' },
-  A: { name: 'Musketeer', cost: 5, hp: 8, atk: 4, mv: 2, rng: 2, note: 'Shoots 2 tiles, or 3 from rocks. Can’t shoot after moving 2 tiles.' },
+  A: { name: 'Musketeer', cost: 5, hp: 8, atk: 4, mv: 2, rng: 2, note: 'Shoots over troops, up to 2 tiles, or 3 from rocks. Can’t shoot after moving 2 tiles.' },
   R: { name: 'Parrot', cost: 7, hp: 10, atk: 5, mv: 4, rng: 1, note: 'Fast. Grabs ports before anyone else.' },
   C: { name: 'Crab', cost: 10, hp: 15, atk: 4, mv: 3, rng: 1, note: 'Crosses shoals at any tide and never drowns.' },
   N: { name: 'Cannon', cost: 10, hp: 6, atk: 5, mv: 1, rng: 0, note: 'Fires anywhere on the map, then has to reload. Can’t hit back when attacked.' },

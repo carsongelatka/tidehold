@@ -201,6 +201,7 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 #spent{grid-column:1/-1;text-align:center;font:700 17px/1.2 var(--show);color:var(--gold)}#spent[hidden]{display:none}
 @media(max-width:759px){#dock{position:relative}#spent{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:auto;white-space:nowrap;background:var(--wood);box-shadow:0 0 0 2px var(--gold);border-radius:12px;padding:3px 14px;font-size:15px;pointer-events:none}}
 #modes button{background:var(--plank);color:#fff}#modes [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+@media(max-width:345px){#keys{gap:5px}#keys .soft{padding:0 6px}}
 /* Website only: store icons, review bar and the review dialog. */
 #stores{display:grid;grid-template-columns:1fr 1fr;gap:10px}#stores p{display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 6px;border-radius:10px;background:var(--seam);font-size:13.5px;line-height:1.2;font-weight:800;color:var(--gold)}#stores svg{width:30px;height:30px;flex:none}#stores b{display:block;font:700 16px/1.15 var(--show);color:#fff;white-space:nowrap}
 #review{width:100%;background:var(--gold);color:var(--ink);font:700 18px/1 var(--show);min-height:48px;box-shadow:inset 0 -4px 0 #c98a12}
