@@ -331,19 +331,23 @@ function specialText(u) {
   const p = T.preview(my(), u, shot), v = T.at(s, shot), name = v && T.UNITS[v.t].name;
   if (k === 'tide') return `Next round will be <strong>${T.isLow(s, s.round + 1) ? 'high' : 'low'} tide</strong> instead of ${T.isLow(s, s.round + 1) ? 'low' : 'high'}.`;
   if (k === 'rally') return `The ${name} gets a <strong>whole new turn</strong>.`;
-  if (p.sea) return `The ${name} goes into the sea and <strong>drowns</strong>.`;
+  if (p.sea) return 'It goes into the sea and <strong>drowns</strong>.';
   if (p.raze) return `The enemy ${s.built[shot] ? `port and its ${T.BUILDS[s.built[shot]].name}` : 'port'} will be <strong>destroyed</strong>. Your rival loses it until someone claims it again.`;
-  const h = p.hurt[0], rest = p.hurt.length - 1;
-  return `${name} takes <strong>${h.n}</strong>${h.kills ? ' and is <strong>defeated</strong>' : ''}.${k === 'S' ? (p.stuck ? ' Its way is blocked, so it’s crushed instead of pushed.' : ' It’s pushed back a tile.') : ''}${k === 'C' && !h.kills ? ' It can’t move next turn.' : ''}${rest ? ` ${many(rest, 'neighbor')} take${rest === 1 ? 's' : ''} 2.` : ''}`;
+  const rest = p.hurt.length - 1, dead = p.hurt[0].kills;
+  if (k === 'S') return dead ? '' : p.stuck ? 'Its way is blocked, so it’s crushed instead.' : 'It’s pushed back a tile.';
+  if (k === 'C') return dead ? '' : 'It can’t move next turn.';
+  if (k === 'broadside') return rest ? `${many(rest, 'neighbor')} ${rest === 1 ? 'takes' : 'take'} up to 2.` : '';
+  return k === 'A' ? 'Ignores cover. The enemy can’t hit back.' : 'The enemy can’t hit back.';
 }
 // Bars for the unit panel. A full attack bar is the hardest hit any crew starts with.
 const TOP = Math.max(...Object.values(T.UNITS).map(d => d.atk));
 const bar = (label, n, max, color, text, say) => `<div class="bar" role="img" aria-label="${label} ${say}"><span>${label}</span><i><u style="width:${Math.min(100, n / max * 100)}%;background:${color}"></u></i><b>${text}</b></div>`;
 const healthBar = (hp, max) => bar('Health', hp, max, hp / max > .6 ? '#7fd04e' : hp / max > .3 ? '#ffc93c' : '#ff5a43', `${hp}/${max}`, `${hp} of ${max}`);
 // One side of an attack preview: health and attack as they will be afterwards, with the health about to be lost in red.
-function outcome(un, loss, i) {
+// The shield is left out for specials that ignore cover.
+function outcome(un, loss, i, covered = true) {
   const d = T.st(s, un), hp = Math.max(0, un.hp - loss), name = un.t === 'H' ? s.names[un.side] : `${un.side ? 'Enemy' : 'Your'} ${d.name}`;
-  return `<div class="side">${A.sprite(un.t, un.side, s.captain[un.side])}<div><h4><span>${name}</span>${chip(guard(un, i))}<em>${hp ? loss ? `−${loss}` : 'Unhurt' : 'Beaten'}</em></h4>${healthBar(hp, d.hp).replace('</i>', `<s style="width:${(un.hp - hp) / d.hp * 100}%"></s></i>`)}${bar('Attack', hp ? d.atk : 0, TOP, '#ff9a4a', hp ? d.atk : 0, hp ? d.atk : 0)}</div></div>`;
+  return `<div class="side">${A.sprite(un.t, un.side, s.captain[un.side])}<div><h4><span>${name}</span>${covered ? chip(guard(un, i)) : ''}<em>${hp ? loss ? `−${loss}` : 'Unhurt' : 'Beaten'}</em></h4>${healthBar(hp, d.hp).replace('</i>', `<s style="width:${(un.hp - hp) / d.hp * 100}%"></s></i>`)}${bar('Attack', hp ? d.atk : 0, TOP, '#ff9a4a', hp ? d.atk : 0, hp ? d.atk : 0)}</div></div>`;
 }
 // Why someone can't be hired right now, or nothing if they can.
 function noHire(t) {
@@ -362,8 +366,8 @@ function panel(mine, u, foe) {
   const p = $('panel'), un = u || foe;
   if (!mine) { p.innerHTML = `<p id="hint">${s.won === null && s.side === 1 ? `${s.names[1]} is moving.` : ''}</p>`; return; }
   if (u && casting) {
-    const k = T.special(s, u);
-    p.innerHTML = `<div class="info wide"><div><h3>${T.SPECIALS[k].name}</h3><p>${specialText(u)}</p></div>${shot === null ? '<button class="soft" id="no">Back</button>' : `<button class="gild" id="cast">${k === 'tide' ? 'Do it' : k === 'rally' ? 'Rally' : T.SPECIALS[k].name}</button>`}</div>`;
+    const k = T.special(s, u), text = specialText(u), h = shot !== null && T.preview(my(), u, shot).hurt[0], v = h && T.byId(s, h.id);
+    p.innerHTML = `<div class="info wide ${v ? 'blow' : ''}"><div><h3>${T.SPECIALS[k].name}</h3>${v ? outcome(v, h.n, v.at, k === 'N') : ''}${text && `<p>${text}</p>`}</div>${shot === null ? '<button class="soft" id="no">Back</button>' : `<button class="gild" id="cast">${k === 'tide' ? 'Do it' : k === 'rally' ? 'Rally' : T.SPECIALS[k].name}</button>`}</div>`;
     if ($('no')) $('no').onclick = () => { casting = false; render(); }; if ($('cast')) $('cast').onclick = cast; return;
   }
   if (u && aim) {

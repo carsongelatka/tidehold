@@ -108,6 +108,8 @@ button:disabled{opacity:.45;cursor:default}
 .side{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;align-items:center}.side>svg{width:38px;height:46px}.side+.side{margin-top:5px}
 .side h4{display:flex;align-items:center;margin:0;font:800 13.5px/1.2 Nunito,sans-serif;white-space:nowrap}.side h4 span{overflow:hidden;text-overflow:ellipsis}.side h4 .chip{flex:none}.side em{margin-left:auto;padding-left:2px;letter-spacing:-.2px;font-style:normal;color:#ffb066}.side .bar{line-height:1.15}.side .chip{width:15px;height:15px;margin:0 0 0 2px}
 .duel h3,.duel p{display:none}
+/* A special's effect: the same bars for whoever it hits, with its name above. */
+.blow h3{font-size:16px;line-height:1.1}.blow p{font-size:13px;line-height:1.2;margin-top:2px}
 .info h3 .mend{color:#ff9d9d}.alert{font-weight:800;color:#ffb066}.alert.safe{color:#a9d4ff}.alert.hid{color:#a8e88b}
 .bar{display:grid;grid-template-columns:46px minmax(0,1fr) 38px;gap:6px;align-items:center;font-size:13.5px;font-weight:800;line-height:1.25}
 .bar i{display:flex;height:10px;border-radius:5px;background:#00000059;overflow:hidden}.bar u{display:block;height:100%;border-radius:5px}.bar b{font-weight:800}
@@ -179,7 +181,7 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 }
 /* Tall enough for the roomy attack preview beside the map. */
 @media(min-width:760px) and (min-height:600px){
-  .duel h3,.duel p{display:block}.duel.info{grid-template-columns:1fr;gap:16px}.duel p{margin-top:12px}.side{grid-template-columns:60px minmax(0,1fr);margin-top:12px}.side>svg{width:60px;height:72px}.side+.side{margin-top:12px;border-top:2px solid var(--plank);padding-top:12px}.side h4{font-size:17px}.side .bar{line-height:1.5}
+  .duel h3,.duel p{display:block}:is(.duel,.blow).info{grid-template-columns:1fr;gap:16px}.blow h3{font-size:19px}.blow p{font-size:14px;margin-top:12px}.duel p{margin-top:12px}.side{grid-template-columns:60px minmax(0,1fr);margin-top:12px}.side>svg{width:60px;height:72px}.side+.side{margin-top:12px;border-top:2px solid var(--plank);padding-top:12px}.side h4{font-size:17px}.side .bar{line-height:1.5}
 }
 /* Shorter windows: smaller hire cards, so the third row stays clear of the turn buttons. */
 @media(min-width:760px) and (min-height:600px) and (max-height:700px){#shop .buy{height:64px;grid-template:minmax(0,1fr) 23px/32px auto;padding:2px 8px 8px}#shop svg{width:30px;height:32px}.slim:has(#shop.open) :is(#undo,#next){display:none}}
