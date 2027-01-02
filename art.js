@@ -37,6 +37,8 @@ const works = {
 };
 const port = (x, y, b) => hut(x - 10, y - 13, .85) + (b ? `<g transform="translate(${x + 11} ${y - 17})scale(.82)">${works[b]}</g>` : hut(x + 10, y - 17, .7));
 const fort = `<path d="M-17 12V-9l3.500-5 3.500 5 3.500-5 3.500 5 3.500-5 3.500 5 3.500-5 3.500 5V12z" fill="#a9713c"/><path d="M4 12V-9l3-5 3.500 5 3.500-5 3.500 5V12z" fill="#7a4d26"/><path d="M-17-2h34M-17 6h34" stroke="#5a3519" stroke-width="2"/><path d="M-5 12V3a5 5 0 0 1 10 0v9z" fill="${INK}"/><path d="M0-10V-36" stroke="#4a2a18" stroke-width="2.400"/><path d="M1-36q9-4 20 1v12q-11-5-20-1z" fill="var(--c)"/>${skull(11, -29, .55)}`;
+// Iron plates and a cannon on each side, for a fort that has armored up.
+const guns = `<path d="M-17-2h34v6h-34z" fill="#8d94a3"/><path d="M4-2h13v6H4z" fill="#687083"/>${[-1, 1].map(k => `<g transform="scale(${k} 1)"><path d="M10 1L25-6l3.500 6.500L13 8z" fill="#2b2a35"/><path d="M23.500-6.500l3-1 4 8-3 1z" fill="#11101a"/><circle cx="14" cy="7" r="4.500" fill="#6b4226" stroke="#3d1f0f" stroke-width="1.200"/></g>`).join('')}`;
 const palm = (x, y, k = 1) => `<g transform="translate(${x} ${y})scale(${k})"><path d="M0 0Q3-9 1-18" stroke="#8a5a34" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M1-18Q-8-24-13-15-6-18 1-18-6-14-7-7 0-11 1-18 8-14 9-7 9-14 1-18 9-22 14-14 10-26 1-18-1-27-8-27-2-24 1-18z" fill="#2f7d3b"/></g>`;
 const skullRock = (x, y) => `<path d="M${x - 21} ${y + 9}q-2-10 3-14-1-17 15-19 17-1 18 18 6 5 5 15z" fill="#b8b1a0"/><path d="M${x + 5} ${y - 22}q10 3 10 16 6 5 5 15h-15q9-14 0-31z" fill="#8b8474"/><path d="M${x - 12} ${y - 9}q4-5 8 0 0 6-4 6t-4-6zM${x + 1} ${y - 9}q4-5 8 0 0 6-4 6t-4-6z" fill="${INK}"/><path d="M${x - 7} ${y + 9}v-5m5 5v-5m5 5v-5" stroke="${INK}" stroke-width="1.800"/>`;
 // Dense trees along the back of the tile, ferns along the front, with room for a unit between them.
@@ -67,5 +69,5 @@ const poster = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#
   <path class="swell" d="M-500 330Q90 300 270 320t630-20v130H-500z" fill="#0d6a77"/>
   <g class="me"><ellipse cx="102" cy="305" rx="36" ry="7" fill="#c4954c"/><g transform="translate(102 266)scale(2.300)">${unit('H', 'broadside')}</g><ellipse cx="172" cy="308" rx="34" ry="6" fill="#c4954c"/><g transform="translate(172 283)scale(1.500)">${unit('C')}</g><ellipse cx="238" cy="315" rx="34" ry="6" fill="#c4954c"/><g transform="translate(238 293)scale(.950)">${chest}</g></g>`;
 
-globalThis.Art = { INK, unit, sprite, coin, stars, port, fort, palm, jungle, leaf, skullRock, fin, poster, works };
+globalThis.Art = { INK, unit, sprite, coin, stars, port, fort, guns, palm, jungle, leaf, skullRock, fin, poster, works };
 }

@@ -24,7 +24,7 @@ const SPECIALS = {
   S: { name: 'Shove', wait: 3, text: 'Deal 2 and push an enemy back a tile. In the sea, it drowns. Fails on Crabs, captains, forts, batteries and anyone healthier than you.' },
   A: { name: 'Aimed shot', wait: 3, text: 'Hit an enemy up to 3 tiles away for 1 extra damage, ignoring cover. Only if the Musketeer hasn’t moved.' },
   R: { name: 'Fly', wait: 3, text: 'Land on any free tile within 4, over water and enemies, then attack as normal.' },
-  N: { name: 'Fire', wait: 3, text: 'Hit any enemy you can see, anywhere on the map, or destroy a rival port nobody is standing in. Only if the Cannon hasn’t moved.' },
+  N: { name: 'Fire', wait: 3, text: 'Hit any enemy you can see, anywhere on the map, or destroy a rival port nobody is standing in. Everyone within 1 tile of the target takes 3 damage, your own crew too. Only if the Cannon hasn’t moved.' },
   C: { name: 'Pinch', wait: 3, text: 'Deal 3 damage and hold an enemy so it can’t move next turn. Hold one on the sand and the tide does the rest.' },
   broadside: { name: 'Broadside', wait: 4, text: 'Your ship fires on an enemy within 3 tiles: 4 damage, and 2 to enemies beside it.' },
   rally: { name: 'Rally', wait: 4, text: 'A crew member within 2 tiles who has already acted gets a whole new turn.' },
@@ -32,10 +32,13 @@ const SPECIALS = {
 };
 const CAPTAINS = { broadside: 'Captain Brack', rally: 'Captain Juno', tide: 'Captain Selka' };
 const BUILDS = {
-  F: { name: 'Battery', cost: 7, text: 'Blocks 3 damage and shoots an enemy within 2 tiles for 2 each round.' },
+  F: { name: 'Battery', cost: 5, text: 'Blocks 3 damage and shoots an enemy within 2 tiles for 3 each round. Lasts 2 rounds, and you can only build one per battle.' },
   M: { name: 'Market', cost: 6, text: 'Earns 2 more gold each round.' },
   T: { name: 'Tavern', cost: 6, text: 'New crew can join here right away.' },
 };
+const BATTERY = { rounds: 2, hit: 3 };
+// Cannons on your own fort, bought once. They fire on every enemy they can see nearby as your turn starts.
+const ARMOR = { cost: 10, hit: 3, reach: 2 };
 const PERKS = {
   steel: ['Sharp steel', 'Cutlasses hit for 1 more.'],
   powder: ['Dry powder', 'Musketeers hit for 1 more.'],
@@ -115,7 +118,7 @@ function newGame(o) {
   const s = { v: 2, map, tide: o.tide, flips: {}, allowed: o.units, build: !!o.build, skill: o.skill, par: o.par, name: o.name, level: o.level ?? -1,
     captain: o.captain || ['broadside', 'broadside'], names: o.names || [CAPTAINS[o.captain?.[0]] || 'Captain Brack', 'The rival captain'], perks, stats: perks.map(statsWith),
     bonus: [has(0, 'dues') ? 1 : 0, (o.bonus || 0) + (has(1, 'dues') ? 1 : 0)], swim: [0, 1].map(k => has(k, 'swim') ? 2 : 0),
-    round: 1, side: 0, gold: [0, 1].map(k => o.gold + (has(k, 'pockets') ? 5 : 0)), units: [], own: {}, since: {}, built: {}, loot: [0, 0], next: 1, won: null, how: '', lost: [0, 0], fallen: ['', ''], startGold: o.gold, startBonus: o.bonus || 0 };
+    round: 1, side: 0, gold: [0, 1].map(k => o.gold + (has(k, 'pockets') ? 5 : 0)), units: [], own: {}, since: {}, built: {}, fuse: {}, spent: [false, false], armor: [false, false], loot: [0, 0], next: 1, won: null, how: '', lost: [0, 0], fallen: ['', ''], startGold: o.gold, startBonus: o.bonus || 0 };
   const top = map.indexOf('K'); s.keep = [58 - top, top];
   const spots = NEAR[top].filter(i => map[i] !== '~' && map[i] !== '.').sort((a, b) => roads(map).land[58 - top][a] - roads(map).land[58 - top][b]);
   for (const k of [1, 0]) { ['S', 'A', ...(has(k, 'extra') ? ['S'] : [])].forEach((t, n) => spots[n] !== undefined && add(s, k, t, k ? spots[n] : 58 - spots[n])); add(s, k, 'H', s.keep[k]); }
@@ -131,7 +134,7 @@ function add(s, side, t, at) {
   const u = { id: s.next++, side, t, at, hp: s.stats[side][t].hp, moved: true, done: true, cd: 0, held: false };
   s.units.push(u); if (s.map[at] === 'v') claim(s, at, side); return u;
 }
-const clone = s => ({ ...s, flips: { ...s.flips }, gold: [...s.gold], lost: [...s.lost], fallen: [...s.fallen], loot: [...s.loot], swim: [...s.swim], own: { ...s.own }, since: { ...s.since }, built: { ...s.built }, units: s.units.map(u => ({ ...u })) });
+const clone = s => ({ ...s, flips: { ...s.flips }, gold: [...s.gold], lost: [...s.lost], fallen: [...s.fallen], loot: [...s.loot], swim: [...s.swim], own: { ...s.own }, since: { ...s.since }, built: { ...s.built }, fuse: { ...s.fuse }, spent: [...s.spent], armor: [...s.armor], units: s.units.map(u => ({ ...u })) });
 
 const isLow = (s, round = s.round) => (s.tide[(round - 1) % s.tide.length] === 'L') !== !!s.flips[round];
 const floodsAfter = (s, round = s.round) => isLow(s, round) && !isLow(s, round + 1);
@@ -215,6 +218,7 @@ function aims(s, u, from = u.at, moved = u.moved) {
   if (k === 'rally') return s.units.filter(v => v.side === u.side && v.id !== u.id && v.done && DIST[from][v.at] <= 2).map(v => v.at);
   return [from];
 }
+const SPLASH = 3; // a Cannon shot's damage to everyone next to its target
 // What the special would do: who gets hurt, who is pushed where, who drowns.
 function preview(s, u, tile, from = u.at) {
   const k = special(s, u), v = at(s, tile), hurt = (w, n) => ({ id: w.id, n: Math.min(n, w.hp), kills: n >= w.hp });
@@ -226,13 +230,18 @@ function preview(s, u, tile, from = u.at) {
   }
   if (k === 'A') return { k, hurt: [hurt(v, st(s, u).atk + 1)] };
   if (k === 'C') return { k, hurt: [hurt(v, 3)], hold: true };
-  if (k === 'N') return v ? { k, hurt: [hurt(v, damage(s, u, v))] } : { k, raze: true, hurt: [] };
+  if (k === 'N') { // the blast spares nobody, friend or foe, and cover doesn't help against it
+    const near = s.units.filter(w => DIST[w.at][tile] === 1).map(w => hurt(w, SPLASH));
+    return v ? { k, hurt: [hurt(v, Math.max(SPLASH, damage(s, u, v))), ...near] } : { k, raze: true, hurt: near };
+  }
   if (k === 'broadside') return { k, hurt: [hurt(v, 4), ...s.units.filter(w => w.side !== u.side && DIST[w.at][tile] === 1).map(w => hurt(w, 2))] };
   return { k, hurt: [] };
 }
 
 const buildCost = (s, side, b) => BUILDS[b].cost - (s.perks[side].includes('carpenter') ? 2 : 0);
-const canBuild = (s, side, i, b) => s.build && s.own[i] === side && !s.built[i] && !(b === 'T' && !settles(s, i)) && s.gold[side] >= buildCost(s, side, b) && at(s, i)?.side !== 1 - side;
+const armorCost = (s, side) => ARMOR.cost - (s.perks[side].includes('carpenter') ? 2 : 0);
+const canArmor = (s, side) => s.build && !s.armor[side] && s.gold[side] >= armorCost(s, side);
+const canBuild = (s, side, i, b) => s.build && s.own[i] === side && !s.built[i] && !(b === 'T' && !settles(s, i)) && !(b === 'F' && s.spent[side]) && s.gold[side] >= buildCost(s, side, b) && at(s, i)?.side !== 1 - side;
 function spots(s, side, t) {
   const from = [s.keep[side], ...Object.keys(s.own).map(Number).filter(i => s.own[i] === side && (s.built[i] === 'T' || !settles(s, i)))];
   return [...new Set(from.flatMap(k => [k, ...NEAR[k]]))].filter(i => canStand(s, t, i) && s.map[i] !== 'j' && !at(s, i) && i !== s.keep[1 - side] && (s.map[i] !== 'v' || s.own[i] === side));
@@ -252,7 +261,8 @@ function lose(s, u, ev, e) {
   s.units.splice(s.units.indexOf(u), 1); s.lost[u.side]++; s.fallen[u.side] += u.t; ev.push({ e, id: u.id, at: u.at, side: u.side });
   if (u.t === 'H') chest(s, 1 - u.side, 2, ev, 'captain');
 }
-function hurt(s, id, n, ev) { const v = byId(s, id); v.hp -= n; v.hit = true; ev.push({ e: 'hurt', id, n, at: v.at }); if (v.hp <= 0) lose(s, v, ev, 'die'); }
+// Only a rival's hits stop a unit from healing, not its own side's blast.
+function hurt(s, id, n, ev, by = -1) { const v = byId(s, id); v.hp -= n; if (v.side !== by) v.hit = true; ev.push({ e: 'hurt', id, n, at: v.at }); if (v.hp <= 0) lose(s, v, ev, 'die'); }
 function arrive(s, u, ev) {
   if (s.map[u.at] === 'v' && s.own[u.at] !== u.side) {
     const had = s.built[u.at]; claim(s, u.at, u.side); ev.push({ e: 'take', at: u.at, side: u.side });
@@ -267,7 +277,7 @@ function act(s, a, quiet) {
   return ev;
 }
 function resolve(s, a, quiet, dark) {
-  const ev = [], u = a.u && byId(s, a.u);
+  const ev = [], side = s.side, u = a.u && byId(s, a.u);
   if (a.k === 'move') {
     // Walking up to someone unseen ends the move right there.
     let path = quiet && !dark.length ? null : pathTo(view(s, u.side), u, a.to);
@@ -294,12 +304,15 @@ function resolve(s, a, quiet, dark) {
     else {
       if (p.to !== undefined && p.to !== v.at) { v.at = p.to; ev.push({ e: 'push', id: v.id, to: p.to }); }
       if (p.hold) { v.held = true; ev.push({ e: 'hold', id: v.id, at: v.at }); }
-      for (const h of p.hurt) hurt(s, h.id, h.n, ev);
+      for (const h of p.hurt) hurt(s, h.id, h.n, ev, side);
     }
   } else if (a.k === 'buy') {
     s.gold[s.side] -= UNITS[a.t].cost; const w = add(s, s.side, a.t, a.to); ev.push({ e: 'buy', id: w.id, at: a.to });
   } else if (a.k === 'build') {
     s.gold[s.side] -= buildCost(s, s.side, a.b); s.built[a.at] = a.b; ev.push({ e: 'build', at: a.at, b: a.b });
+    if (a.b === 'F') { s.spent[side] = true; s.fuse[a.at] = BATTERY.rounds; }
+  } else if (a.k === 'armor') {
+    s.gold[side] -= armorCost(s, side); s.armor[side] = true; ev.push({ e: 'armor', at: s.keep[side], side });
   }
   return ev;
 }
@@ -327,10 +340,13 @@ function endTurn(s) {
     u.moved = u.done = u.rest = u.hit = false; u.was = u.at; if (u.cd) u.cd--;
   }
   for (const k in s.own) if (s.own[k] === s.side && s.round - s.since[k] === SETTLE && s.built[k] !== 'T') ev.push({ e: 'settle', at: +k, side: s.side });
+  const near = (i, n) => s.units.filter(w => w.side !== s.side && DIST[i][w.at] <= n && !hidden(s, w)).sort((a, b) => a.hp - b.hp || a.id - b.id);
+  const fire = (from, v, n) => { ev.push({ e: 'shot', from, to: v.at }); hurt(s, v.id, Math.min(n, v.hp), ev); };
   for (const k in s.built) if (s.built[k] === 'F' && s.own[k] === s.side && s.won === null) {
-    const v = s.units.filter(w => w.side !== s.side && DIST[k][w.at] <= 2 && !hidden(s, w)).sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
-    if (v) { ev.push({ e: 'shot', from: +k, to: v.at }); hurt(s, v.id, Math.min(2, v.hp), ev); }
+    const v = near(k, 2)[0]; if (v) fire(+k, v, BATTERY.hit);
+    if (--s.fuse[k] <= 0) { delete s.built[k]; ev.push({ e: 'worn', at: +k, side: s.side }); }
   }
+  if (s.armor[s.side]) for (const v of near(s.keep[s.side], ARMOR.reach)) if (s.won === null) fire(s.keep[s.side], v, ARMOR.hit);
   return ev;
 }
 
@@ -345,6 +361,10 @@ function threats(s, side) {
     for (const k in reach(s, u, low)) { walk.add(+k); if (u.t === 'S' && u.cd < 2) shove.add(+k); for (let j = 0; j < N; j++) if (DIST[k][j] <= range(s, u, +k)) seen.add(j); }
     for (const j of seen) hurt[j] += d.atk;
   }
+  // Guns on the shore count too, so nobody lingers in front of them.
+  const guns = (i, n) => { for (let j = 0; j < N; j++) if (DIST[i][j] <= 2) hurt[j] += n; };
+  for (const k in s.built) if (s.built[k] === 'F' && s.own[k] === side) guns(k, BATTERY.hit);
+  if (s.armor[side]) guns(s.keep[side], ARMOR.hit);
   return { hurt, walk, shove, low };
 }
 function pull(s, u, i) {
@@ -366,8 +386,8 @@ function castValue(s, u, tile, from) {
     for (const w of s.units) if (s.map[w.at] === '.' && w.t !== 'C') sum += w.side === u.side ? -WORTH[w.t] * 1.2 : WORTH[w.t] * (u.side ? 1 : .5);
     return sum * sign - 3;
   }
-  if (p.raze) return 6 + (s.built[tile] ? 4 : 0) + (ahead(s) === u.side ? 0 : 3);
-  for (const h of p.hurt) { const w = byId(s, h.id), vw = WORTH[w.t]; v += vw * h.n / st(s, w).hp * 1.5 + (h.kills ? vw * .9 + 3 : 0); }
+  for (const h of p.hurt) { const w = byId(s, h.id), vw = WORTH[w.t]; v += (vw * h.n / st(s, w).hp * 1.5 + (h.kills ? vw * .9 + 3 : 0)) * (w.side === u.side ? -1.2 : 1); }
+  if (p.raze) return v + 6.6 + (s.built[tile] ? 4 : 0) + (ahead(s) === u.side ? 0 : 3);
   const w = at(s, tile);
   if (p.k === 'S' && !p.sea && !p.stuck && s.map[w.at] === 'v') v += 3;
   if (p.hold && !p.hurt[0].kills) v += s.map[w.at] === '.' && w.t !== 'C' && floodsAfter(s, replyRound(s)) ? WORTH[w.t] * 1.8 : 1.5;
@@ -412,12 +432,17 @@ function bestMove(s, u, danger, rnd, noise, wary, calm, easy) {
   }
   return best;
 }
-function works(s, side, rnd, out) {
+// A Battery is worth it where enemies are close and someone is there to hold it, with gold left to hire.
+const wantsBattery = (s, side, i) => s.gold[side] >= BUILDS.F.cost + 4
+  && s.units.some(u => u.side === side && DIST[u.at][i] <= 1) && s.units.some(u => u.side !== side && !hidden(s, u) && DIST[u.at][i] <= 3);
+function works(s, side, rnd, out, easy) {
   if (!s.build || s.units.filter(u => u.side === side).length < 3) return;
   const danger = threats(s, 1 - side), road = roads(s.map).land, foe = s.keep[1 - side]; if (danger.walk.has(s.keep[side]) && !at(s, s.keep[side])) return;
+  // Arm the fort once there's a good crew and gold to spare. Before that, more crew is worth more.
+  if (!easy && canArmor(s, side) && s.gold[side] >= ARMOR.cost + 5 && s.units.filter(u => u.side === side).length >= 5) { const a = { k: 'armor' }; out.push(a); act(s, a, true); return; }
   let best = null;
   for (const k in s.own) if (s.own[k] === side && !s.built[k]) {
-    const i = +k, calm = !danger.hurt[i], score = { M: calm ? 7 - s.round * .4 : 0, F: calm ? 2 : 4.5, T: calm && road[i][foe] < road[s.keep[side]][foe] - 2 && !Object.values(s.built).includes('T') ? 5 : 0 };
+    const i = +k, calm = !danger.hurt[i], score = { M: calm ? 7 - s.round * .4 : 0, F: wantsBattery(s, side, i) ? 4.5 : 0, T: calm && road[i][foe] < road[s.keep[side]][foe] - 2 && !Object.values(s.built).includes('T') ? 5 : 0 };
     for (const b in score) if (canBuild(s, side, i, b)) { const v = score[b] + rnd() * 2; if (v > 4.6 && (!best || v > best.v)) best = { v, k: 'build', at: i, b }; }
   }
   if (best) { const a = { k: 'build', at: best.at, b: best.b }; out.push(a); act(s, a, true); }
@@ -463,7 +488,7 @@ function greedy(s, rnd, noise, wary, shuffled, easy) {
     }
     todo = todo.filter(id => byId(s, id));
   }
-  works(s, side, rnd, out);
+  works(s, side, rnd, out, easy);
   shop(s, side, rnd, out, easy);
   return out;
 }
@@ -471,7 +496,8 @@ function rate(s, side) {
   if (s.won !== null) return s.won === side ? 1e4 : -1e4;
   let v = 0;
   for (const u of s.units) v += (u.side === side ? 1 : -1) * (WORTH[u.t] * (.45 + .55 * u.hp / st(s, u).hp) + pull(s, u, u.at) * .5 - (u.cd ? .5 : 0));
-  for (const i in s.own) v += (s.own[i] === side ? 1 : -1) * (5 + (s.built[i] ? 4 : 0));
+  for (const i in s.own) v += (s.own[i] === side ? 1 : -1) * (5 + (s.built[i] ? s.built[i] === 'F' ? 1 : 4 : 0));
+  for (const k of [0, 1]) if (s.armor[k]) v += k === side ? 4 : -4;
   return v + (s.loot[side] - s.loot[1 - side]) * 3 + (s.gold[side] - s.gold[1 - side]) * .7;
 }
 // Skill 1 plays loosely and holds back, 1.5 only plays loosely, 2 plays its best guess, 3 tries many turns and imagines the answer to each.
@@ -498,5 +524,5 @@ const MODES = {
   hard: ['Hard', 'Rivals are smarter from the start, and later ones earn extra gold.', [[2, 0], [3, 0], [3, 0], [3, 2], [3, 2], [3, 2]]],
 };
 const rivalAt = (level, mode) => { const [skill, bonus] = MODES[mode][2][level]; return { skill, bonus }; };
-globalThis.Tide = { MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
+globalThis.Tide = { ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
 }

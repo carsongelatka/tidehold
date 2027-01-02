@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .main:active{transform:translateY(2px)}
 .soft{background:var(--plank);padding:0 14px;font-weight:800;box-shadow:inset 0 -4px 0 #0004}
 .gild{background:var(--gold);color:var(--ink);font:700 16px/1.1 var(--show);padding:4px 12px;box-shadow:inset 0 -4px 0 #c98a12}
-.gild small{display:block;font:800 13px/1.2 Nunito,sans-serif}
+.gild small,.acts .soft small{display:block;font:800 13px/1.2 Nunito,sans-serif}.acts{display:grid;gap:5px}.acts .soft{font:700 16px/1.1 var(--show);padding:4px 12px}
 button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 .planks{background:repeating-linear-gradient(0deg,var(--wood) 0 34px,var(--seam) 34px 36px)}
@@ -177,7 +177,7 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
   #hide{display:grid;place-items:center;width:44px;flex:none;background:var(--plank)}#top h2{white-space:normal}
   /* Panel hidden: a slim rail keeps the turn buttons and any special or attack button in reach. */
   #game.slim{grid-template-columns:minmax(0,1fr) 116px;background:linear-gradient(90deg,transparent calc(100% - 116px),var(--wood) 0)}
-  .slim #top,.slim #dock{padding:18px 10px}.slim #top>:not(.row),.slim #top .row>:not(#hide),.slim #panel>:not(.info):not(#shop.open),.slim .info>:not(button){display:none}
+  .slim #top,.slim #dock{padding:18px 10px}.slim #top>:not(.row),.slim #top .row>:not(#hide),.slim #panel>:not(.info):not(#shop.open),.slim .info>:not(button):not(.acts){display:none}
   .slim #top .row{display:flex;justify-content:flex-end}.slim #hide svg{transform:scaleX(-1)}
   .slim #panel{min-height:0}.slim #shop.open{grid-template-columns:1fr;gap:6px}.slim #shop .buy{height:62px;font-size:14px;grid-template:minmax(0,1fr) 21px/28px minmax(0,1fr);padding:2px 5px 7px}.slim #shop svg{width:28px;height:30px}.slim #shop b{font-size:15px}.slim #shop b svg{width:13px;height:13px}.slim .info{display:block}.slim .info button{width:100%;min-height:50px;padding:4px 6px}
   .slim #keys{display:grid;grid-template-columns:1fr;gap:8px}.slim #keys button{width:100%;padding:0 4px;min-height:44px}.slim #board{max-width:none}
@@ -207,6 +207,23 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 @media(max-width:759px){#dock{position:relative}#spent{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:auto;white-space:nowrap;background:var(--wood);box-shadow:0 0 0 2px var(--gold);border-radius:12px;padding:3px 14px;font-size:15px;pointer-events:none}}
 #modes button{background:var(--plank);color:#fff}#modes [aria-pressed=true]{background:var(--gold);color:var(--ink)}
 @media(max-width:345px){#keys{gap:5px}#keys .soft{padding:0 6px}}
+/* A blast: bars for everyone it catches. Your own crew are outlined in orange. */
+.side q{quotes:none}.hits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px}
+.hits .ours{border-radius:8px;background:#ff9a4a2e;box-shadow:0 0 0 2px #ff9a4a}
+@media(max-width:759px),(max-height:599px){
+  .blast h3,.blast .extra{display:none}.blast p{margin:0 0 4px}.blast.info{gap:8px}
+  .hits{max-height:104px;overflow-y:auto;padding:2px;scrollbar-width:thin}.hits .side{grid-template-columns:22px minmax(0,1fr);gap:4px;margin:0;padding:1px 2px}.hits .side>svg{width:22px;height:28px}
+  .hits .side h4{font-size:12px}.hits .side .bar{grid-template-columns:11px minmax(0,1fr) 31px;gap:3px;font-size:11.5px}.hits .bar i{height:8px}
+  .hits .bar span{width:11px;height:11px;overflow:hidden;text-indent:20px;background:#ff5a43;clip-path:path("M5.5 10.500L.8 5.600A2.700 2.700 0 0 1 5.500 2.600 2.700 2.700 0 0 1 10.200 5.600Z")}
+  .hits .bar+.bar span{background:#ff9a4a;clip-path:path("M10.500 .5L10 3.500 5 8.300 6 9.300 5 10.300 3.500 8.800 1.800 10.500 .5 9.200 2.200 7.500 .7 6 1.700 5 2.700 6 7.500 1Z")}
+}
+@media(max-width:430px){.hits .side:not(.ours) q,.hits .long{display:none}.hits{overflow-x:hidden}}
+@media(max-width:345px){.hits{gap:5px 6px}.hits .side{grid-template-columns:18px minmax(0,1fr);gap:3px}.hits .side>svg{width:18px}.hits .side h4{font-size:11.5px}.hits .ours q{display:none}.blast .gild{padding:4px 7px}}
+@media(min-width:760px) and (max-height:599px){.hits{max-height:158px;gap:5px 7px}.hits .long{display:none}.hits .side h4{font-size:11.5px}.hits .side{gap:3px}.blast .gild{padding:4px 10px}}
+@media(min-width:760px) and (min-height:600px){
+  .hits{grid-template-columns:1fr;gap:12px;margin-top:12px}.hits .side,.hits .side+.side{margin:0}.hits .side+.side{grid-template-columns:44px minmax(0,1fr);border:0;padding:3px 6px}.hits .side+.side>svg{width:44px;height:50px}.hits .side+.side h4{font-size:15px}.hits .side+.side .bar{line-height:1.3}
+  .lots .hits .long{display:none}.lots .hits{grid-template-columns:1fr 1fr;gap:8px 10px}.lots .hits .side{grid-template-columns:30px minmax(0,1fr)!important;gap:5px;padding:3px!important;border:0}.lots .hits .side>svg{width:30px!important;height:36px!important}.lots .hits .side h4{font-size:13px!important}.lots .hits .bar{grid-template-columns:42px minmax(0,1fr) 34px;gap:4px;font-size:12.5px}
+}
 /* Website only: store icons, review bar and the review dialog. */
 #stores{display:grid;grid-template-columns:1fr 1fr;gap:10px}#stores p{display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 6px;border-radius:10px;background:var(--seam);font-size:13.5px;line-height:1.2;font-weight:800;color:var(--gold)}#stores svg{width:30px;height:30px;flex:none}#stores b{display:block;font:700 16px/1.15 var(--show);color:#fff;white-space:nowrap}
 #review{width:100%;background:var(--gold);color:var(--ink);font:700 18px/1 var(--show);min-height:48px;box-shadow:inset 0 -4px 0 #c98a12}
@@ -265,15 +282,15 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 </main>
 
 <dialog id="box"></dialog>
-<script src="engine.js?v=b5ec47c042"></script>
-<script src="art.js?v=b5ec47c042"></script>
-<script src="game.js?v=b5ec47c042"></script>
-<script src="reviews.js?v=b5ec47c042"></script>
-<script src="tutorial.js?v=b5ec47c042"></script>
+<script src="engine.js?v=e99644866d"></script>
+<script src="art.js?v=e99644866d"></script>
+<script src="game.js?v=e99644866d"></script>
+<script src="reviews.js?v=e99644866d"></script>
+<script src="tutorial.js?v=e99644866d"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // If the browser opened an older saved copy, load the new one. Never during a battle or while a box is open.
 {
-  const MINE = 'b5ec47c042', check = async () => {
+  const MINE = 'e99644866d', check = async () => {
     try {
       const { version } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
       if (!version || version === MINE || sessionStorage.getItem('updated') === version) return;

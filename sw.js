@@ -1,4 +1,4 @@
-const VERSION = 'b5ec47c042', STORE = 'crabbeard-' + VERSION, FONT_STORE = 'tidehold';
+const VERSION = 'e99644866d', STORE = 'crabbeard-' + VERSION, FONT_STORE = 'tidehold';
 const FILES = ['./', ...['engine.js', 'art.js', 'game.js', 'reviews.js', 'tutorial.js'].map(f => f + '?v=' + VERSION), 'manifest.webmanifest', 'icon-192.png'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(STORE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
