@@ -68,6 +68,7 @@ button:disabled{opacity:.45;cursor:default}
 #race{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13.5px;font-weight:800;line-height:1.2}
 #race span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #race .foe{text-align:right}
+#theirs:has(i){display:flex;justify-content:flex-end;white-space:pre}#theirs i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .loot{display:flex;align-items:center;gap:2px;margin-top:3px}.loot b{font:700 14px/1 var(--show);margin-inline:3px}
 .loot i{flex:1;height:10px;max-width:14px;border-radius:4px 4px 2px 2px;background:#00000045}
 .loot i.soon{box-shadow:inset 0 0 0 2px var(--gold)}
@@ -244,12 +245,12 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 @media(max-width:759px){#shop:not(.open) #left,#shop.picked #left{display:none}#left{font-size:13.5px}}
 @media(min-width:760px){.slim #left{font-size:13px}.slim #left span{display:none}}
 @media(min-width:760px) and (max-height:599px){#left{font-size:13.5px}}
-#pvp{opacity:1;color:#ffffffb3;line-height:1.1}#pvp small{display:block;font:800 12.5px/1.2 Nunito,sans-serif;color:var(--gold)}
+#pvp{line-height:1.1}#clock{color:var(--gold)}#clock.late{color:#ff9d8a}a.main{display:grid;place-items:center;text-decoration:none;border-radius:10px}#pvp small{display:block;font:800 12.5px/1.2 Nunito,sans-serif;color:var(--gold)}
 /* Skirmish: arrows beside the map, and an X that stays in reach while the box scrolls. */
 #preview:has(.turn){grid-template-columns:56px minmax(0,1fr) 56px;align-items:stretch;padding:8px 0}.turn{width:100%;background:none;display:grid;place-items:center;padding:0;border-radius:10px}#preview .turn svg{width:24px;height:40px}.turn:hover:enabled{background:#ffffff1f}.turn:disabled{opacity:.25}
 dialog h2:focus{outline:none}.shut{position:sticky;top:-8px;float:right;z-index:1;width:44px;height:44px;margin:-8px -6px 0 8px;padding:0;display:grid;place-items:center;border-radius:50%;background:#e2c78c;color:var(--ink)}
 /* Outlast the Flood */
-.dead{--c:#4f8a74;--d:#2c5a4b;--l:#c8e6a0}#flood{background:#1f5a4a;font:700 18px/1.15 var(--show);padding:6px 12px 9px}#flood small{display:block;font:800 13px/1.25 Nunito,sans-serif;color:#b6ff9c}
+.unit.boosted>g>rect{stroke:#ffc93c;stroke-width:3}.dead{--c:#4f8a74;--d:#2c5a4b;--l:#c8e6a0}#flood{background:#1f5a4a;font:700 18px/1.15 var(--show);padding:6px 12px 9px}#flood small{display:block;font:800 13px/1.25 Nunito,sans-serif;color:#b6ff9c}
 .horde{display:flex;justify-content:center;align-items:flex-end;background:#123f47;border-radius:10px;padding:10px 6px 4px;margin:4px 0 8px}.horde svg{width:58px;height:auto;min-width:0}.horde svg:nth-child(3){width:78px}dialog ul{margin:8px 0;padding-left:20px}dialog li{margin:3px 0}
 #race.tally .loot{display:block;font-size:13px;font-weight:700;line-height:1.2}.fallen q{quotes:none;white-space:pre}.fallen .kind{display:inline-flex;align-items:center;gap:3px;margin-right:12px}@media(max-width:400px){.fallen q{display:none}}
 @media(max-width:360px){#game:has(.tally) #title{font-size:17px}}
@@ -277,6 +278,15 @@ dialog h2:focus{outline:none}.shut{position:sticky;top:-8px;float:right;z-index:
 #account .link{display:block;width:100%;font-weight:800;text-decoration:underline;text-underline-offset:3px;color:#0b5a66}#account button:focus-visible{outline-color:var(--ink)}#account .small{font-size:13.5px;line-height:1.35}#account .mail{overflow-wrap:anywhere;margin-top:-4px}#account .tally{margin-top:12px;padding:10px 12px;border-radius:10px;background:#ecd8a8}#account .tally b{display:block;font:700 20px/1.2 var(--show)}
 @media(min-width:760px) and (max-width:1050px){#stores{gap:6px;padding-right:54px}#stores p{gap:6px;font-size:12px;padding:7px 3px}#stores svg{width:22px;height:22px}#stores b{font-size:13.5px}}
 #account .small a,#reviews form a{color:#0b5a66;font-weight:800;text-underline-offset:3px}
+/* Online matches. */
+#duel{width:min(420px,calc(100% - 24px))}#duel :is(.main,.soft){width:100%;margin-top:8px}#duel h3{margin-top:16px}#duel form{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:end;margin-top:12px}#duel label{font-weight:800}
+#duel input{display:block;width:100%;height:48px;margin-top:3px;padding:6px 11px;border:2px solid #b98a4a;border-radius:9px;background:#fffaf0;color:var(--ink);font:800 20px/1 Nunito,sans-serif;letter-spacing:.12em;text-transform:uppercase;-webkit-user-select:text;user-select:text}#duel input::placeholder{color:#b09a75}#duel input:focus-visible{outline:3px solid var(--sea);outline-offset:1px}#duel button:focus-visible{outline-color:var(--ink)}
+#duel .say{font-weight:800;margin:10px 0 0}#duel .say:empty{display:none}#duel .about{min-height:4.2em;margin-top:8px}#duel h2,#duel p{overflow-wrap:anywhere}
+#duel .link{padding:12px 4px;margin:-12px -4px;font-weight:800;text-decoration:underline;text-underline-offset:3px;color:#0b5a66}
+#duel .wheel{height:136px;margin-top:10px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border:2px solid #b98a4a;border-radius:12px;background:linear-gradient(#0000 44px,#ecd092 44px 88px,#0000 88px) #fffaf0;cursor:ns-resize;-webkit-user-select:none;user-select:none}
+#duel .wheel::-webkit-scrollbar{display:none}#duel .wheel i{display:block;height:44px}#duel .wheel div{height:44px;scroll-snap-align:center;display:grid;place-items:center;font-weight:800;font-size:17px;color:#7a5f3a}#duel .wheel .on{font:700 23px/1 var(--show);color:var(--ink)}#duel .wheel:focus-visible{outline:3px solid #0b5a66;outline-offset:2px}#duel .wheel~.about{min-height:0;margin-top:10px}
+#duel .code{margin:10px 0 12px;padding:12px 4px 12px 16px;border-radius:12px;background:var(--sea);color:#fff;font:700 44px/1 var(--show);letter-spacing:.22em;text-align:center;-webkit-user-select:all;user-select:all}
+.seek{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 0}.seek svg{width:84px;height:84px}.seek i{width:12px;height:12px;border-radius:50%;background:var(--sea);animation:seek 1.2s infinite both}.seek i:nth-of-type(2){animation-delay:.2s}.seek i:nth-of-type(3){animation-delay:.4s}@keyframes seek{0%,80%,100%{opacity:.2}40%{opacity:1}}@media(prefers-reduced-motion:reduce){.seek i{animation:none}}
 </style>
 </head>
 <body>
@@ -292,7 +302,7 @@ dialog h2:focus{outline:none}.shut{position:sticky;top:-8px;float:right;z-index:
     <div id="isles"></div>
     <div><div id="modes" class="pick" role="group" aria-label="Campaign difficulty"></div><p id="modeNote" aria-live="polite"></p></div>
     <button class="main" id="play">Play</button>
-    <div class="two"><button class="soft" id="skirmish">Skirmish</button><button class="soft" id="pvp" disabled>PvP Mode<small>Coming Soon</small></button></div>
+    <div class="two"><button class="soft" id="skirmish">Skirmish</button><button class="soft" id="pvp">PvP Mode<small>Play online</small></button></div>
     <button class="soft" id="flood"></button>
     <button class="soft" id="rules">How to play</button>
     <button id="review"><span aria-hidden="true">★</span> Leave a Review</button>
@@ -303,7 +313,7 @@ dialog h2:focus{outline:none}.shut{position:sticky;top:-8px;float:right;z-index:
   <header id="top">
     <div class="row">
       <button id="back" aria-label="Pause and menu"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
-      <h2><span id="title"></span><small id="round"></small></h2>
+      <h2><span id="title"></span><small id="round"></small><small id="clock" role="timer" hidden></small></h2>
       <div id="gold"></div>
       <button id="hide"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 4l7 7-7 7M12 4l7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
@@ -323,16 +333,17 @@ dialog h2:focus{outline:none}.shut{position:sticky;top:-8px;float:right;z-index:
 </main>
 
 <dialog id="box"></dialog>
-<script src="engine.js?v=1468aff9b7"></script>
-<script src="art.js?v=1468aff9b7"></script>
-<script src="game.js?v=1468aff9b7"></script>
-<script src="reviews.js?v=1468aff9b7"></script>
-<script src="account.js?v=1468aff9b7"></script>
-<script src="tutorial.js?v=1468aff9b7"></script>
+<script src="engine.js?v=c75cdd060b"></script>
+<script src="art.js?v=c75cdd060b"></script>
+<script src="game.js?v=c75cdd060b"></script>
+<script src="reviews.js?v=c75cdd060b"></script>
+<script src="account.js?v=c75cdd060b"></script>
+<script src="pvp.js?v=c75cdd060b"></script>
+<script src="tutorial.js?v=c75cdd060b"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // If the browser opened an older saved copy, load the new one. Never during a battle or while a box is open.
 {
-  const MINE = '1468aff9b7', check = async () => {
+  const MINE = 'c75cdd060b', check = async () => {
     try {
       const { version } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
       if (!version || version === MINE || sessionStorage.getItem('updated') === version) return;

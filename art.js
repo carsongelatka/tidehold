@@ -10,6 +10,7 @@ const hat = (x, y, k, mark) => `<g transform="translate(${x} ${y})scale(${k})"><
 const captain = {
   broadside: `${face(1, -4)}<path d="M-6.500-3Q1 3 9-3 9 8 1 10-6 8-6.500-3z" fill="#4a2a18"/><path d="M-1 0h4" stroke="#f3bd8c" stroke-width="1.400" stroke-linecap="round"/>${hat(0, -9, 1)}`,
   rally: `<path d="M-11-8Q-16 4-11 10-6 4-8-6z" fill="#e8772e"/><path d="M11-8Q15 2 11 8 8 2 9-6z" fill="#b9551b"/>${face(1, -4, true)}<path d="M8-25Q22-36 24-22 16-24 9-18z" fill="#fff"/>${hat(0, -9, 1)}`,
+  longshot: `<path d="M-11-7Q-15 3-10 10-6 4-8-6z" fill="#3a2a4a"/>${face(1, -4)}<path d="M-3-6.500h11" stroke="${INK}" stroke-width="1.400"/><circle cx="5" cy="-5" r="3.600" fill="#8fe8ef" fill-opacity=".55" stroke="#c98a12" stroke-width="1.600"/><path d="M9-25Q24-34 25-20 17-23 8-17z" fill="#e8402c"/>${hat(0, -9, 1, '<circle cy="-11" r="5" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M0-18v5M0-9v5M-7-11h5M2-11h5" stroke="#fff" stroke-width="1.800"/>')}<path d="M-17 13L-5 8" stroke="#6b4226" stroke-width="7" stroke-linecap="round"/><path d="M-7 9L9 3" stroke="#8a5429" stroke-width="4.600" stroke-linecap="round"/><path d="M2 5L29-6" stroke="#cfd9dd" stroke-width="3" stroke-linecap="round"/><path d="M25-7.500l3.500-1.500 1.600 4-3.500 1.400z" fill="#8d94a3"/><circle cx="-6" cy="9" r="2.800" fill="#f3bd8c"/><circle cx="8" cy="4" r="2.800" fill="#f3bd8c"/>`,
   tide: `<path d="M-12-8Q-18 8-12 14-6 6-8-6zM12-8Q17 6 12 13 8 4 9-6z" fill="#e4eef2"/>${face(1, -4)}${hat(0, -9, 1, '<path d="M3-16a6 6 0 1 0 3 9 7 7 0 0 1-3-9z" fill="#8fe8ef"/>')}<path d="M18 14V-14M13-22v5q0 4 5 4t5-4v-5M18-24v9" stroke="#8fe8ef" stroke-width="2.300" fill="none" stroke-linecap="round"/>`,
 };
 const units = {
@@ -55,6 +56,8 @@ const palm = (x, y, k = 1) => `<g transform="translate(${x} ${y})scale(${k})"><p
 const skullRock = (x, y) => `<path d="M${x - 21} ${y + 9}q-2-10 3-14-1-17 15-19 17-1 18 18 6 5 5 15z" fill="#b8b1a0"/><path d="M${x + 5} ${y - 22}q10 3 10 16 6 5 5 15h-15q9-14 0-31z" fill="#8b8474"/><path d="M${x - 12} ${y - 9}q4-5 8 0 0 6-4 6t-4-6zM${x + 1} ${y - 9}q4-5 8 0 0 6-4 6t-4-6z" fill="${INK}"/><path d="M${x - 7} ${y + 9}v-5m5 5v-5m5 5v-5" stroke="${INK}" stroke-width="1.800"/>`;
 // Dense trees along the back of the tile, ferns along the front, with room for a unit between them.
 const jungle = (x, y) => palm(x - 15, y - 1, .8) + palm(x + 15, y - 2, .85) + palm(x + 1, y - 9, .75) + `<path d="M${x - 25} ${y + 12}q2-13 8-6 3-10 9-1 4-10 9 0 5-10 9 1 6-8 9 0 5-4 5 4l-1 3-22 11-22-10z" fill="#1f6a35"/><path d="M${x - 17} ${y + 13}q3-9 7-1 4-8 8 0 4-8 8 1" fill="none" stroke="#4fae55" stroke-width="2" stroke-linecap="round"/>`;
+// Wet sand, sagging in rings towards the middle.
+const bog = (x, y) => `<ellipse cx="${x}" cy="${y + 2}" rx="21" ry="14" fill="#b08243"/><ellipse cx="${x}" cy="${y + 3}" rx="14" ry="9" fill="#946a33"/><ellipse cx="${x}" cy="${y + 4}" rx="7" ry="4" fill="#7a5527"/><path d="M${x - 17} ${y - 3}q6-7 15-7M${x + 17} ${y + 8}q-6 6-14 6" stroke="#e6c48a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="${x - 9}" cy="${y + 6}" r="2" fill="#e6c48a"/><circle cx="${x + 7}" cy="${y - 2}" r="1.600" fill="#e6c48a"/>`;
 const leaf = '<circle r="11" fill="#1f7a3c" stroke="#fff" stroke-width="2"/><path d="M-5 6Q-7-5 6-6 6 6-5 6ZM-6 7 2-2" fill="#bff0a0" stroke="#1f7a3c" stroke-width="1.200"/>';
 const fin = (x, y) => `<path d="M${x - 8} ${y + 5}Q${x - 2} ${y - 11} ${x + 7} ${y - 10} ${x + 2} ${y - 3} ${x + 6} ${y + 5}z" fill="#24414d"/><path d="M${x - 15} ${y + 7}q7-5 14 0t15 0" stroke="#3d96a1" stroke-width="2.400" fill="none" stroke-linecap="round"/>`;
 
@@ -81,5 +84,5 @@ const poster = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#
   <path class="swell" d="M-500 330Q90 300 270 320t630-20v130H-500z" fill="#0d6a77"/>
   <g class="me"><ellipse cx="102" cy="305" rx="36" ry="7" fill="#c4954c"/><g transform="translate(102 266)scale(2.300)">${unit('H', 'broadside')}</g><ellipse cx="172" cy="308" rx="34" ry="6" fill="#c4954c"/><g transform="translate(172 283)scale(1.500)">${unit('C')}</g><ellipse cx="238" cy="315" rx="34" ry="6" fill="#c4954c"/><g transform="translate(238 293)scale(.950)">${chest}</g></g>`;
 
-globalThis.Art = { INK, unit, sprite, coin, stars, port, fort, guns, palm, wrecked, rubble, jungle, leaf, skullRock, fin, poster, works };
+globalThis.Art = { bog, INK, unit, sprite, coin, stars, port, fort, guns, palm, wrecked, rubble, jungle, leaf, skullRock, fin, poster, works };
 }

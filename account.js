@@ -13,7 +13,7 @@
   const load = () => kit ??= (async () => {
     const [app, a, d] = await Promise.all(['app', 'auth', 'firestore-lite'].map(n => import(`${SDK}firebase-${n}.js`)));
     const on = app.initializeApp({ apiKey: API_KEY, authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT }), auth = a.getAuth(on);
-    const all = { a, d, auth, db: d.getFirestore(on) };
+    const all = { app: on, a, d, auth, db: d.getFirestore(on) };
     a.onAuthStateChanged(auth, u => changed(u, all)); await auth.authStateReady(); return all;
   })().catch(e => { kit = null; throw e; });
   function changed(u, { d, db }) {
@@ -26,6 +26,12 @@
     game.link(u.uid, { get: track(() => d.getDoc(ref)), set: track(v => d.setDoc(ref, v)) });
   }
   const nameOf = () => user?.displayName || user?.email?.split('@')[0] || 'Pirate';
+  // The name other players see: only one that was picked here, never a Google name or part of an email address.
+  const googleName = () => user?.providerData.find(p => p.providerId === 'google.com')?.displayName;
+  const picked = () => user?.displayName && user.displayName !== googleName() ? user.displayName : '';
+  // Online matches (pvp.js) use the same sign-in. `next` runs once when someone who came from there has signed in and closed this box.
+  const api = globalThis.crabAccount = { ready: !!(PROJECT && API_KEY), load, user: () => user, name: picked, next: null, rename: async () => { show('wait'); try { await load(); show(user ? 'name' : 'up'); q('[name=who]')?.select(); } catch { show('fail'); } } };
+  const inside = () => { if (api.next) box.close(); else show('me'); };
   function paint() {
     if (user) put(SEEN, nameOf());
     const name = user ? nameOf() : get(SEEN);
@@ -50,24 +56,25 @@
     soon: () => '<h2>Your account</h2><p>Accounts open soon. They’ll let you keep your stars, captain and perks on every device.</p><p>For now, your progress is saved in this browser.</p>',
     wait: () => '<h2>Your account</h2><p role="status">Opening…</p>',
     fail: () => '<h2>Your account</h2><p>This couldn’t load. Check your connection and try again. You can keep playing, and your progress stays saved in this browser.</p><button class="main" data-go="again">Try again</button>',
-    up: () => `<h2>Create an account</h2><p>Keep your stars, captain and perks on every device.</p>${google}<p class="or">or</p><form>${field('Pirate name', 'name="who" maxlength="20" autocomplete="nickname"')}${EMAIL}${field('Password (8 or more characters)', 'type="password" name="pass" minlength="8" maxlength="100" autocomplete="new-password"')}<p class="say" role="status"></p><button class="main">Create account</button></form><button class="link" data-go="in">I already have an account</button><p class="small">You must be 13 or older to create an account. ${PRIVACY}</p>`,
+    up: () => `<h2>Create an account</h2><p>Keep your stars, captain and perks on every device.</p>${google}<p class="or">or</p><form>${field('Pirate name', 'name="who" maxlength="20" autocomplete="nickname"')}<p class="small">Other players see this in online matches, so don’t use your real name.</p>${EMAIL}${field('Password (8 or more characters)', 'type="password" name="pass" minlength="8" maxlength="100" autocomplete="new-password"')}<p class="say" role="status"></p><button class="main">Create account</button></form><button class="link" data-go="in">I already have an account</button><p class="small">You must be 13 or older to create an account. ${PRIVACY}</p>`,
     in: () => `<h2>Sign in</h2>${google}<p class="or">or</p><form>${EMAIL}${field('Password', 'type="password" name="pass" maxlength="100" autocomplete="current-password"')}<p class="say" role="status"></p><button class="main">Sign in</button></form><button class="link" data-go="reset">I forgot my password</button><button class="link" data-go="up">Create an account</button>`,
-    me: () => `<h2>${esc(nameOf())}</h2><p class="mail">${esc(user.email || '')}</p><p class="tally"><b>${game.stars()} of 18 stars</b>${game.best() ? `<span>Outlast the Flood best: ${game.best()} waves</span><br>` : ''}<span id="saved" role="status">${saved}</span></p><p class="say" role="status"></p><button class="soft" data-go="name">Change pirate name</button><button class="soft" data-go="out">Sign out</button><button class="link" data-go="bye">Delete my account</button><p class="small">${PRIVACY}</p>`,
+    me: () => `<h2>${esc(nameOf())}</h2><p class="mail">${esc(user.email || '')}</p><p class="tally"><b>${game.stars()} of 18 stars</b>${game.best() ? `<span>Best waves in Outlast the Flood: ${game.best()}</span><br>` : ''}<span id="saved" role="status">${saved}</span></p><p class="say" role="status"></p><button class="soft" data-go="name">Change pirate name</button><button class="soft" data-go="out">Sign out</button><button class="link" data-go="bye">Delete my account</button><p class="small">${PRIVACY}</p>`,
     // Shown once to anyone new from Google, whose own name is used until they pick another, and from the account box at any time.
-    name: () => `<h2>${fresh ? 'Pick your pirate name' : 'Change your pirate name'}</h2><p>${byPassword() ? 'This is your name in Crabbeard.' : 'This is your name in Crabbeard. It doesn’t change your Google account.'}</p><form>${field('Pirate name', `name="who" maxlength="20" autocomplete="off" value="${fresh ? '' : esc([...nameOf()].slice(0, 20).join(''))}"`)}<p class="say" role="status"></p><button class="main">Save name</button></form><button class="soft" data-go="me">${fresh ? `Keep ${esc(nameOf())}` : 'Cancel'}</button>${fresh ? `<p class="small">You must be 13 or older to have an account. ${PRIVACY}</p>` : ''}`,
+    name: () => `<h2>${fresh ? 'Pick your pirate name' : 'Change your pirate name'}</h2><p>${byPassword() ? 'This is your name in Crabbeard. Other players see it in online matches, so don’t use your real name.' : 'This is your name in Crabbeard. Other players see it in online matches, so don’t use your real name. It doesn’t change your Google account.'}</p><form>${field('Pirate name', `name="who" maxlength="20" autocomplete="off" value="${fresh ? '' : esc([...nameOf()].slice(0, 20).join(''))}"`)}<p class="say" role="status"></p><button class="main">Save name</button></form><button class="soft" data-go="me">${fresh ? `Keep ${esc(nameOf())}` : 'Cancel'}</button>${fresh ? `<p class="small">You must be 13 or older to have an account. ${PRIVACY}</p>` : ''}`,
     bye: () => `<h2>Delete your account?</h2><p>This permanently deletes your account and the progress saved in it. It can’t be undone. This browser keeps its own copy of your stars.</p><form>${byPassword() ? field('Your password', 'type="password" name="pass" maxlength="100" autocomplete="current-password"') : '<p>Google will ask you to confirm it’s you.</p>'}<p class="say" role="status"></p><button class="main">Delete my account</button></form><button class="soft" data-go="me">Keep my account</button>`,
   };
   const byPassword = () => user.providerData.some(p => p.providerId === 'password');
   function show(v) { view = v; const old = q('[name=email]')?.value; box.innerHTML = X + VIEWS[v](); if (old && q('[name=email]')) q('[name=email]').value = old; q('h2').tabIndex = -1; if (!box.open) box.showModal(); box.scrollTop = 0; q('h2').focus({ preventScroll: true }); }
   const enter = async () => { if (!PROJECT || !API_KEY) return show('soon'); show('wait'); try { await load(); if (box.open && view === 'wait') show(user ? 'me' : 'up'); } catch { if (box.open) show('fail'); } };
-  btn.onclick = enter;
+  btn.onclick = enter; api.open = enter;
+  box.addEventListener('close', () => { const f = api.next; api.next = null; if (f) kit?.then(k => { user ??= k.auth.currentUser; if (user) f(); }).catch(() => {}); });
   box.onclick = async e => {
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
     if (go === 'shut') return box.close();
     if (go === 'again') return enter();
     if (go === 'google') {
       fresh = false; // Google makes an account for anyone new, even from the sign-in screen
-      if (await attempt(async ({ a, auth }) => { const r = await a.signInWithPopup(auth, new a.GoogleAuthProvider()); fresh = !!a.getAdditionalUserInfo?.(r)?.isNewUser; }, 'Waiting for Google…')) { show(fresh ? 'name' : 'me'); if (fresh) q('[name=who]').focus(); fresh = false; }
+      if (await attempt(async ({ a, auth }) => { const r = await a.signInWithPopup(auth, new a.GoogleAuthProvider()); fresh = !!a.getAdditionalUserInfo?.(r)?.isNewUser; }, 'Waiting for Google…')) { if (fresh) { show('name'); q('[name=who]').focus(); } else inside(); fresh = false; }
       return;
     }
     if (go === 'out') { if (await attempt(({ a, auth }) => a.signOut(auth), 'Signing out…')) show('in'); return; }
@@ -75,21 +82,23 @@
       const mail = q('[name=email]'); if (!mail.value || !mail.checkValidity()) { say('Type your email above first, then press this again.'); return mail.focus(); }
       if (await attempt(({ a, auth }) => a.sendPasswordResetEmail(auth, mail.value), 'Sending…')) say('If that email has an account, a link to pick a new password is on its way. Check your spam folder too.'); return;
     }
+    if (go === 'me' && api.next) return inside();
     show(go); if (go === 'name') q('[name=who]').select();
   };
   box.addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target), mail = f.get('email')?.trim(), pass = f.get('pass');
     if (view === 'up') {
       const who = f.get('who').trim(); if (!who) return say('Type a pirate name first.');
-      if (await attempt(async ({ a, auth }) => { const { user: u } = await a.createUserWithEmailAndPassword(auth, mail, pass); await a.updateProfile(u, { displayName: who }).catch(() => {}); paint(); }, 'Creating your account…')) show('me');
+      if (await attempt(async ({ a, auth }) => { const { user: u } = await a.createUserWithEmailAndPassword(auth, mail, pass); await a.updateProfile(u, { displayName: who }).catch(() => {}); paint(); }, 'Creating your account…')) inside();
     } else if (view === 'name') {
-      const who = f.get('who').trim(); if (!who) return say('Type a pirate name first.');
-      if (await attempt(async ({ a, auth }) => { await a.updateProfile(auth.currentUser, { displayName: who }); user = auth.currentUser; paint(); }, 'Saving…')) { show('me'); say(`You’re now ${who}.`); }
-    } else if (view === 'in') { if (await attempt(({ a, auth }) => a.signInWithEmailAndPassword(auth, mail, pass), 'Signing in…')) show('me'); }
+      const who = f.get('who').trim(); if (!who) return say('Type a pirate name first.'); if (who === googleName()) return say('That’s your Google name. Pick something else, because other players will see it.');
+      if (await attempt(async ({ a, auth }) => { await a.updateProfile(auth.currentUser, { displayName: who }); user = auth.currentUser; paint(); }, 'Saving…')) { inside(); say(`You’re now ${who}.`); }
+    } else if (view === 'in') { if (await attempt(({ a, auth }) => a.signInWithEmailAndPassword(auth, mail, pass), 'Signing in…')) inside(); }
     else if (view === 'bye' && await attempt(async ({ a, d, auth, db }) => {
       const u = auth.currentUser;
       if (byPassword()) await a.reauthenticateWithCredential(u, a.EmailAuthProvider.credential(u.email, pass)); else await a.reauthenticateWithPopup(u, new a.GoogleAuthProvider());
       await game.unlink(); // let any save in progress finish, so nothing is written back afterwards
+      await api.wipe?.().catch(() => {}); // and any online matches
       try { await d.deleteDoc(d.doc(db, 'players', u.uid)); await a.deleteUser(u); } catch (x) { link(u, d, db); throw x; }
       game.forget();
     }, 'Deleting…')) { show('up'); say('Your account has been deleted.'); }
