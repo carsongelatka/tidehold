@@ -745,7 +745,9 @@ const mirror = s => ({ ...s, map: [...s.map].reverse().join(''), side: 1 - s.sid
 const turned = e => { const o = { ...e }; for (const k of ['at', 'to', 'from']) if (o[k] !== undefined) o[k] = across(o[k]); if (o.path) o.path = o.path.map(across); if (o.side !== undefined) o.side = 1 - o.side; return o; };
 // Moving first is a big help, so whoever goes second starts with more gold. In simulated battles this makes it even.
 const SECOND = 5;
-const newDuel = ({ map, tide, captains }) => { const s = newGame({ name: 'PvP match', map, tide, units: 'SARCN', build: true, skill: 2, gold: 8, par: 14, captain: captains, names: captains.map(c => CAPTAINS[c]) }); s.gold[1] += SECOND; return s; };
+// On some islands going first matters less, so going second earns less. Tuned with simulated battles, in the order of LEVELS.
+const second = map => [2, 4, 5, 2, 5, 5][LEVELS.findIndex(l => expand(l.map) === map)] ?? SECOND;
+const newDuel = ({ map, tide, captains }) => { const s = newGame({ name: 'PvP match', map, tide, units: 'SARCN', build: true, skill: 2, gold: 8, par: 14, captain: captains, names: captains.map(c => CAPTAINS[c]) }); s.gold[1] += second(map); return s; };
 // Whether the side to move may really do this. Checks every action that arrives from another player.
 function legal(s, a) {
   const side = s.side, v = view(s, side), tile = i => Number.isInteger(i) && i >= 0 && i < N;

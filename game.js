@@ -195,7 +195,7 @@ function rules() {
   ask(`<h2>How to play</h2><button class="soft" id="watch">▶ Watch the video (1:38)</button><p>Win by storming the enemy fort, or by filling your hold with ${T.GOAL} treasure chests. Each round, whoever holds more ports digs up one chest, or two if they hold every port still standing.</p>
     <h3>The tide</h3><p>Shoals are open water at high tide and dry sand at low tide. The chart at the top shows the next eight rounds. Anyone still on the sand when the sea returns drowns, except Crabs.</p>
     <h3>The storm</h3><p>A storm hits in round ${T.STORM} to force a finish. From then on, whoever holds more ports digs up 2 chests a round. If ports are tied, the bigger crew gets them. Nobody heals in the storm.</p>
-    <h3>PvP Mode</h3><p>Two players, the same rules for both. Find a match with anyone who’s looking, or make a private one and give your friend the code. Who goes first is random, and whoever goes second starts with ${T.SECOND} more gold. In public matches you get ${TURN} seconds a turn. In a private match you pick the limit, from 30 seconds to 3 minutes, or play with no limit so you can leave and come back.</p>
+    <h3>PvP Mode</h3><p>Two players, the same rules for both. Find a match with anyone who’s looking, or make a private one and give your friend the code. Who goes first is random, and whoever goes second starts with up to ${T.SECOND} more gold. In public matches you get ${TURN} seconds a turn. In a private match you pick the island and the limit, from 30 seconds to 3 minutes, or play with no limit so you can leave and come back.</p>
     <h3>Difficulty</h3><p>Pick Easy, Medium or Hard on the title screen, any time. It applies to the next island you start. Stars and perks carry over between them.</p>
     <h3>Your turn</h3><p>Each crew member can move, then attack or use their special. Stepping next to an enemy ends the move. Ports are outlined in white until someone claims them, then red for you or blue for your rival. Your fort earns 3 gold a round and each port earns 2. New crew join at your fort and act next round. Hold a port for ${T.SETTLE} rounds in a row and you can hire around it too, until you lose it. A flag marks those ports.</p>
     <h3>Ground</h3><p>Rocks and forts block 2 damage. Ports block 1. Musketeers shoot over troops, up to 2 tiles away, or 3 from rocks. A Musketeer can move 1 tile and shoot, or move 2 and not shoot: gray dots mark the tiles it can’t shoot from this turn. Crew on sand take 1 extra. A blue shield on a tile shows how much less damage anyone there takes from each hit, and an orange triangle shows how much more.</p>
@@ -332,7 +332,7 @@ function duelOver() {
 }
 // What pvp.js uses. It finds the other player and carries turns back and forth; everything on the battle screen is here.
 const wire = globalThis.crabDuel = {
-  open: null, turn: TURN, span, esc, mini, sprite: A.sprite, about: k => `${trait(k)}<b>${T.SPECIALS[k].name}:</b> ${T.SPECIALS[k].text}`, saved: () => store.voyage?.captain || 'broadside',
+  open: null, turn: TURN, span, esc, mini, arrow, sprite: A.sprite, about: k => `${trait(k)}<b>${T.SPECIALS[k].name}:</b> ${T.SPECIALS[k].text}`, saved: () => store.voyage?.captain || 'broadside',
   // m: id, map, tide, captains, side (0 moves first), foe, pub, turn (seconds a turn lasts, or 0), name, gone (seconds since the last turn arrived), log, and send, quit, claim, stop, leave.
   begin(m) {
     const mine = store.duel?.id === m.id && store.duel.n === m.log.length ? store.duel : null, r = T.newDuel(m);

@@ -1,13 +1,14 @@
 // Online matches for the website, run by Firebase. This file finds the other player and carries turns back and forth; the battle itself is in game.js.
 // Each match is one document in `matches`. What each player may read or change is decided by the rules in firebase-rules.txt.
 {
-  const RULES = '900c506fe095', SDK = 'https://www.gstatic.com/firebasejs/12.7.0/', T = globalThis.Tide, duel = globalThis.crabDuel, account = globalThis.crabAccount, { esc } = duel;
+  const RULES = '9fb99ca3ac63', SDK = 'https://www.gstatic.com/firebasejs/12.7.0/', T = globalThis.Tide, duel = globalThis.crabDuel, account = globalThis.crabAccount, { esc } = duel;
   const box = document.createElement('dialog'); box.id = 'duel'; document.body.append(box);
   const q = s => box.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), TITLE = document.title, PREF = 'crabbeard-pvp';
   const X = '<button type="button" class="shut" data-go="shut" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>';
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', SIZE = 5; // no I, O, 0 or 1, which look alike
   const TIMES = Array.from({ length: 11 }, (_, k) => 30 + k * 15), CLOCK = 'crabbeard-pvp-turn'; // a private match lasts 30 seconds to 3 minutes a turn, or 0 for no limit
-  let limit = duel.turn, timed = true, cap = null, kit = null, me = null, view = '', active = null, invited = '', job = 0, drop = () => {};
+  const ISLES = [null, ...T.LEVELS]; // a random island, then the ones from the campaign
+  let spot = 0, wild = T.randomMap(Math.random), limit = duel.turn, timed = true, cap = null, kit = null, me = null, view = '', active = null, invited = '', job = 0, drop = () => {};
   try { cap = localStorage.getItem(PREF); const [n, on] = (localStorage.getItem(CLOCK) || '').split(' '); if (TIMES.includes(+n)) { limit = +n; timed = on !== 'off'; } } catch {}
 
   const load = async () => {
@@ -25,6 +26,9 @@
   // ---- Screens ----
   const WHY = { soon: '<h2>PvP Mode</h2><p>Online matches open soon.</p>', wait: '<h2>PvP Mode</h2><p role="status">Opening…</p>' };
   const captains = () => `<h3>Captain</h3><div class="pick">${Object.entries(T.CAPTAINS).map(([k, n]) => `<button type="button" data-go="cap" data-v="${k}" aria-pressed="${cap === k}">${n.split(' ')[1]}</button>`).join('')}</div><p class="about">${duel.about(cap)}</p>`;
+  const ground = () => ISLES[spot] ? T.expand(ISLES[spot].map) : wild, place = map => T.LEVELS.find(l => T.expand(l.map) === map)?.name || 'Random island';
+  const turner = (...x) => duel.arrow(...x).replace('data-do', 'type="button" data-go');
+  const scene = () => `<div id="preview">${turner('older', 'M19 6L6 22l13 16', 'Previous island')}${duel.mini(ground())}${turner('newer', 'M7 6l13 16L7 38', 'Next island')}</div><p class="where" role="status"><b>${place(ground())}</b>${spot ? '' : '<button type="button" class="link" data-go="shuffle">New layout</button>'}</p>`;
   const say = (t = '') => `<p class="say" role="status">${t}</p>`;
   const VIEWS = {
     soon: () => WHY.soon, wait: () => WHY.wait,
@@ -33,10 +37,10 @@
     home: () => active ? `<h2>PvP Mode</h2><p>You’re in a match against <b>${esc(rival(active.d))}</b>. ${active.d.log.length % 2 === sideOf(active.d) ? 'It’s your turn.' : 'It’s their turn.'}</p>${say()}<button class="main" data-go="resume">Back to the match</button><button class="soft" data-go="quit">Give up</button>`
       : `<h2>PvP Mode</h2><p>Battle another player. Same island, same rules, one winner.</p><p>Other players see you as <b>${esc(myName())}</b>. <button type="button" class="link" data-go="name">Change name</button></p>${captains()}<h3>Public match</h3><p>Play anyone who’s looking right now. You get 45 seconds a turn.</p><button class="main" data-go="find">Find a match</button>
         <h3>Private match</h3><button class="soft" data-go="set">Create a private match</button><form><label>Have a join code?<input name="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${invited}"></label><button class="soft">Join</button></form>${say()}`,
-    set: () => `<h2>Private match</h2><h3 id="limit">Time for each turn</h3><div class="pick"><button type="button" data-go="timed" data-v="1" aria-pressed="${timed}">Time limit</button><button type="button" data-go="timed" data-v="" aria-pressed="${!timed}">No limit</button></div>
+    set: () => `<h2>Private match</h2><div id="scene">${scene()}</div><h3 id="limit">Time for each turn</h3><div class="pick"><button type="button" data-go="timed" data-v="1" aria-pressed="${timed}">Time limit</button><button type="button" data-go="timed" data-v="" aria-pressed="${!timed}">No limit</button></div>
         ${timed ? `<div class="wheel" tabindex="0" role="spinbutton" aria-labelledby="limit" aria-valuemin="30" aria-valuemax="180"><i></i>${TIMES.map(n => `<div>${duel.span(n)}</div>`).join('')}<i></i></div>` : ''}<p class="about">${timed ? 'When your time is up, your turn ends. Leaving doesn’t stop the clock.' : 'Take as long as you like. You can both leave and come back later.'}</p><button class="main" data-go="make">Get a join code</button><button class="soft" data-go="back">Back</button>${say()}`,
     find: () => `<h2>Finding a match</h2><div class="seek">${duel.sprite('H', 0, cap)}<i></i><i></i><i></i></div><p>You’re sailing as <b>${esc(myName())}</b> with ${T.CAPTAINS[cap]}.</p>${say('Looking for another player…')}<button class="soft" data-go="stop">Cancel</button>`,
-    code: () => `<h2>Your join code</h2><p class="code" aria-label="${[...view.code].join(' ')}">${view.code}</p><p>Give this code to your friend. They open PvP Mode, type it in and press Join.</p><p>${view.turn ? `Each turn lasts up to ${duel.span(view.turn)}.` : 'There’s no time limit.'}</p><button class="main" data-go="share">${navigator.share ? 'Share invite' : 'Copy invite link'}</button>${say('Waiting for your friend to join…')}<button class="soft" data-go="stop">Cancel this match</button>`,
+    code: () => `<h2>Your join code</h2><p class="code" aria-label="${[...view.code].join(' ')}">${view.code}</p><p>Give this code to your friend. They open PvP Mode, type it in and press Join.</p><p><b>${place(view.map)}.</b> ${view.turn ? `Each turn lasts up to ${duel.span(view.turn)}.` : 'There’s no time limit.'}</p><button class="main" data-go="share">${navigator.share ? 'Share invite' : 'Copy invite link'}</button>${say('Waiting for your friend to join…')}<button class="soft" data-go="stop">Cancel this match</button>`,
   };
   function show(v, extra) {
     view = Object.assign(new String(v), extra); box.innerHTML = X + VIEWS[v](); const h = q('h2'); h.tabIndex = -1;
@@ -66,7 +70,7 @@
     try {
       const k = await load(); if (mine !== job) return; if (!k) return show('sign');
       await tidy(k); if (mine !== job) return;
-      if (active?.d.state === 'code') return hosting(active.id, active.d.turn);
+      if (active?.d.state === 'code') return hosting(active.id, active.d);
       show('home'); if (invited && !active) q('[name=code]').focus({ preventScroll: true });
     } catch (e) { if (mine === job) show(e.code === 'permission-denied' ? 'soon' : 'fail'); }
   }
@@ -83,7 +87,7 @@
 
   // ---- Finding a player ----
   const fresh = (f, pub) => ({ v: RULES, pub, state: pub ? 'open' : 'code', host: me.uid, guest: null, hostName: myName(), guestName: '', hostCap: cap, guestCap: '', hostSide: Math.random() < .5 ? 0 : 1, turn: pub ? duel.turn : timed ? limit : 0,
-    map: T.randomMap(Math.random), tide: 'HHLLL', log: [], won: null, why: '', at: f.serverTimestamp(), seen: f.serverTimestamp() });
+    map: pub ? T.randomMap(Math.random) : ground(), tide: 'HHLLL', log: [], won: null, why: '', at: f.serverTimestamp(), seen: f.serverTimestamp() });
   // Takes the empty seat in a match. If this player was waiting in a match of their own, that one closes in the same step, so nobody ends up in two.
   const sit = ({ f, db, at }, id, own) => f.runTransaction(db, async t => {
     const x = await t.get(at(id)), d = x.exists() && x.data(), stop = why => { throw Object.assign(Error(why), { why }); };
@@ -119,13 +123,13 @@
     const mine = ++job, { f, at } = kit; busy(true); tell('Making your match…');
     for (let n = 0; n < 5; n++) {
       const code = Array.from(crypto.getRandomValues(new Uint32Array(SIZE)), x => LETTERS[x % LETTERS.length]).join('');
-      try { const d = fresh(f, false); await f.setDoc(at(code), d); if (mine === job) hosting(code, d.turn); return; }
+      try { const d = fresh(f, false); await f.setDoc(at(code), d); if (mine === job) hosting(code, d); wild = T.randomMap(Math.random); return; }
       catch (e) { if (e.code !== 'permission-denied') break; } // that code is in use, so try another
     }
     if (mine === job) { busy(false); tell('That didn’t work. Check your connection and try again.'); }
   }
-  function hosting(code, turn) {
-    const mine = ++job, { f, at } = kit; show('code', { code, turn });
+  function hosting(code, { turn, map }) {
+    const mine = ++job, { f, at } = kit; show('code', { code, turn, map });
     const off = f.onSnapshot(at(code), x => { if (mine === job && x.data()?.state === 'on') { off(); join(code); } }, () => {});
     drop = () => off();
   }
@@ -170,8 +174,9 @@
     if (go === 'cap') { cap = b.dataset.v; try { localStorage.setItem(PREF, cap); } catch {} const code = q('[name=code]').value, y = box.scrollTop; show('home'); q('[name=code]').value = code; box.scrollTop = y; return q('[data-go=cap][aria-pressed=true]').focus({ preventScroll: true }); }
     if (go === 'find') return find();
     if (go === 'set') return show('set');
+    if (['older', 'newer', 'shuffle'].includes(go)) { if (go === 'shuffle') wild = T.randomMap(Math.random); else spot = (spot + (go === 'older' ? -1 : 1) + ISLES.length) % ISLES.length; q('#scene').innerHTML = scene(); return q(`[data-go=${go}]`).focus({ preventScroll: true }); }
     if (go === 'back') { show('home'); return q('[data-go=set]').focus(); }
-    if (go === 'timed') { timed = !!b.dataset.v; remember(); show('set'); return q('[data-go=timed][aria-pressed=true]').focus({ preventScroll: true }); }
+    if (go === 'timed') { timed = !!b.dataset.v; remember(); const y = box.scrollTop; show('set'); box.scrollTop = y; return q('[data-go=timed][aria-pressed=true]').focus({ preventScroll: true }); }
     if (go === 'make') return make();
     if (go === 'stop') { if (String(view) === 'code') { const { f, at } = kit, id = view.code; drop(); drop = () => {}; await f.deleteDoc(at(id)).catch(() => leaveEarly(id)); } return open(); }
     if (go === 'resume') { busy(true); return join(active.id, true); }
