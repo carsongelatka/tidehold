@@ -375,6 +375,13 @@ function noHire(t) {
   if (short > 0) return `You need ${short} more gold for a ${T.UNITS[t].name}. You earn ${T.income(s, 0)} each round.`;
   return T.spots(my(), 0, t).length ? '' : 'There’s no free tile to hire on. Move someone away first.';
 }
+// How many more crew you could hire right now: limited by gold, by room in the crew and by free tiles.
+// "Up to" when the count only holds for the cheaper units.
+function hiresLeft() {
+  const all = [...s.allowed], cost = all.map(t => T.UNITS[t].cost), room = Math.min(T.CAP - s.units.filter(u => !u.side).length, Math.max(...all.map(t => T.spots(my(), 0, t).length)));
+  const n = Math.max(0, Math.min(room, Math.floor(s.gold[0] / Math.min(...cost)))), sure = Math.min(room, Math.floor(s.gold[0] / Math.max(...cost)));
+  return n ? `<p id="left"><span>${n > 1 && sure < n ? 'Up to ' : ''}</span>${many(n, 'hire')} <span>available</span></p>` : '';
+}
 // Beside the name of a hurt unit in a port or fort: whether it will heal, and by how much.
 function mends(u) {
   if (u.side || T.stormy(s, s.round + 1) || !rests(u.at, 0) || u.hp >= T.st(s, u).hp) return '';
@@ -420,8 +427,8 @@ function panel(mine, u, foe) {
     const [n, t] = b ? [`${s.own[tile] ? 'Enemy ' : 'Your '}${T.BUILDS[b].name.toLowerCase()}`, `${b === 'F' ? `Blocks 3 damage. Shoots one enemy on the red tiles for ${T.BATTERY.hit}. ${many(s.fuse[tile], 'round')} left.` : T.BUILDS[b].text}${s.own[tile] ? ' Take the port to burn it and loot 3 gold.' : ''}`] : GROUND[s.map[tile]].map(x => T.stormy(s) ? x.replace(/ [^.]*heal 4[^.]*\./, '') : x);
     p.innerHTML = `<div><h3 style="font-size:20px">${n}</h3><p>${t}${s.map[tile] === 'v' && b !== 'T' ? ` ${hireNote(tile)}` : ''}</p></div>`; return;
   }
-  const ask = buying ? `Tap a marked tile to place your ${T.UNITS[buying].name}. They can act next round.` : why || (hiring ? `Who do you want to hire? You have ${s.gold[0]} gold.` : hint());
-  p.innerHTML = `<p id="hint">${ask}</p><div id="shop" class="cards ${hiring ? 'open' : ''} ${s.allowed.length > 4 ? 'five' : ''}">${[...s.allowed].map(t => `<div class="card"><button class="buy" data-t="${t}" aria-pressed="${buying === t}" aria-disabled="${!!noHire(t)}" aria-label="Hire a ${T.UNITS[t].name} for ${T.UNITS[t].cost} gold">${A.sprite(t, 0)}<span>${t === 'A' ? 'Musket' : T.UNITS[t].name}</span><b>${buying === t ? 'Cancel' : `<span>Hire </span>${A.coin(13)}${T.UNITS[t].cost}`}</b></button><button class="about" data-about="${t}" aria-label="${T.UNITS[t].name} stats"><i>i</i></button></div>`).join('')}</div>`;
+  const ask = buying ? `Tap a marked tile to place your ${T.UNITS[buying].name}. They can act next round.` : why || (hiring ? 'Who do you want to hire?' : hint());
+  p.innerHTML = `<p id="hint">${ask}</p><div id="shop" class="cards ${hiring ? 'open' : ''} ${buying || why ? 'picked' : ''} ${s.allowed.length > 4 ? 'five' : ''}">${[...s.allowed].map(t => `<div class="card"><button class="buy" data-t="${t}" aria-pressed="${buying === t}" aria-disabled="${!!noHire(t)}" aria-label="Hire a ${T.UNITS[t].name} for ${T.UNITS[t].cost} gold">${A.sprite(t, 0)}<span>${t === 'A' ? 'Musket' : T.UNITS[t].name}</span><b>${buying === t ? 'Cancel' : `<span>Hire </span>${A.coin(13)}${T.UNITS[t].cost}`}</b></button><button class="about" data-about="${t}" aria-label="${T.UNITS[t].name} stats"><i>i</i></button></div>`).join('')}${hiresLeft()}</div>`;
 }
 // The info button on a hire card. Numbers include your perks.
 const WALK = { A: '1 tile and shoot, or 2 without shooting' }, SHOOTS = { A: '2 tiles, or 3 from rocks', N: 'Anywhere on the map' };
