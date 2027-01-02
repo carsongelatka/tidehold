@@ -142,7 +142,7 @@ function rules() {
     <h3>The tide</h3><p>Shoals are open water at high tide and dry sand at low tide. The chart at the top shows the next eight rounds. Anyone still on the sand when the sea returns drowns, except Crabs.</p>
     <h3>The storm</h3><p>A storm hits in round ${T.STORM} to force a finish. From then on, whoever holds more ports digs up 2 chests a round. If ports are tied, the bigger crew gets them. Nobody heals in the storm.</p>
     <h3>Difficulty</h3><p>Pick Easy, Medium or Hard on the title screen, any time. It applies to the next island you start. Stars and perks carry over between them.</p>
-    <h3>Your turn</h3><p>Each crew member can move, then attack or use their special. Stepping next to an enemy ends the move. Your fort earns 3 gold a round and each port earns 2. New crew join at your fort and act next round. Hold a port for ${T.SETTLE} rounds in a row and you can hire around it too, until you lose it. A flag marks those ports.</p>
+    <h3>Your turn</h3><p>Each crew member can move, then attack or use their special. Stepping next to an enemy ends the move. Ports are outlined in white until someone claims them, then red for you or blue for your rival. Your fort earns 3 gold a round and each port earns 2. New crew join at your fort and act next round. Hold a port for ${T.SETTLE} rounds in a row and you can hire around it too, until you lose it. A flag marks those ports.</p>
     <h3>Ground</h3><p>Rocks and forts block 2 damage. Ports block 1. Musketeers shoot over troops, up to 2 tiles away, or 3 from rocks. A Musketeer can move 1 tile and shoot, or move 2 and not shoot: gray dots mark the tiles it can’t shoot from this turn. Crew on sand take 1 extra. A blue shield on a tile shows how much less damage anyone there takes from each hit, and an orange triangle shows how much more.</p>
     <h3>Jungle</h3><p>Crew in the jungle are hidden: the other side can’t see them or aim at them, even after they attack from a distance. They stay hidden until they move out or a rival steps next to them. Walking into someone hidden ends your move on the spot. Parrots can’t land in jungle, and nobody can be hired there.</p>
     <h3>Healing</h3><p>Crew who start and end your turn in the same port, or in your fort, heal 4 when your next turn begins, even if they attacked. A unit that a rival has hit since its last turn doesn’t heal. The red heart marks these places. Anywhere else, crew heal 2 if they neither move nor act. Nobody heals past full health.</p>
@@ -180,6 +180,7 @@ function buildBoard() {
     <path d="${land.map(i => { const [x, y] = P(i); return `M${x - 26} ${y + 10}l26 15 26-15v9l-26 15-26-15z`; }).join('')}" fill="#94602f"/>
     ${land.map(i => { const [x, y0] = P(i), y = y0 - LIFT; return `<path d="${hex(x, y, 1.005)}" fill="${m[i] === 'h' ? '#8aa85c' : m[i] === 'j' ? '#3f9447' : i % 3 ? '#84c95a' : '#79bf50'}"/>` + (m[i] === 'h' ? A.skullRock(x, y) : m[i] === 'j' ? A.jungle(x, y) : m[i] === 'g' && i % 4 === 1 ? A.palm(x + 14, y - 4, .72) : ''); }).join('')}
     <path d="${land.map(i => hex(P(i)[0], P(i)[1] - LIFT, .97)).join('')}" fill="none" stroke="#28150c" stroke-opacity=".15" stroke-width="1.500"/>
+    ${land.filter(i => m[i] === 'v').map(i => { const d = hex(PX[i][0], PX[i][1] - LIFT, .93); return `<g data-edge="${i}" class="none"><path d="${d}"/><path class="edge" d="${d}"/></g>`; }).join('')}
     <g id="marks"></g>
     ${land.map(i => { const [x, y] = P(i); return m[i] === 'v' ? `<g data-own="${i}" class="none"></g>` : m[i] === 'K' ? `<g class="${i === s.keep[0] ? 'me' : 'foe'}" transform="translate(${x} ${y - 10})">${A.fort}<g data-fort="${i === s.keep[0] ? 0 : 1}"></g></g>` : ''; }).join('')}
     <g id="army"></g><g id="over"></g><g id="fx" pointer-events="none"></g>
@@ -216,6 +217,8 @@ const gunsOn = i => s.built[i] === 'F' || s.map[i] === 'K' && s.armor[i === s.ke
 const hireNote = i => s.own[i] === undefined ? '' : hires(i) ? `${s.own[i] ? 'Rivals' : 'You'} can hire here.` : `${s.own[i] ? 'Rivals' : 'You'} can hire here in ${many(T.settles(s, i), 'round')}.`;
 function syncPorts() {
   for (const g of board.querySelectorAll('[data-fort]')) { const on = s.armor[g.dataset.fort]; if (!!g.firstChild !== on) g.innerHTML = on ? A.guns : ''; }
+  // The outline is white until someone claims the port, then takes their color.
+  for (const g of board.querySelectorAll('[data-edge]')) g.setAttribute('class', ['me', 'foe'][s.own[g.dataset.edge]] || 'none');
   for (const g of board.querySelectorAll('[data-own]')) {
     const i = g.dataset.own, b = (s.built[i] || '') + (hires(+i) ? '+' : ''); g.setAttribute('class', ['me', 'foe'][s.own[i]] || 'none');
     if (g.dataset.b !== b) { g.dataset.b = b; g.innerHTML = A.port(PX[i][0], PX[i][1], s.built[i] || '') + (hires(+i) ? flag(...PX[i]) : ''); }
@@ -524,7 +527,7 @@ async function show(ev, id) {
     if (e.e === 'die' && g) { SFX.die(); g.classList.add('gone'); await wait(260); }
     if (e.e === 'drown' && g) { SFX.splash(); g.classList.add('sink', 'gone'); float(e.at, 'Drowned', '#bdeee6'); await wait(450); }
     if (e.e === 'swim' && g) { SFX.splash(); float(e.at, 'Swims home', '#bdeee6'); g.style.transform = spotOf(e.to); showHp(e.id, e.hp); await wait(450); }
-    if (e.e === 'take') { SFX.take(); board.querySelector(`[data-own="${e.at}"]`)?.setAttribute('class', e.side ? 'foe' : 'me'); await wait(180); }
+    if (e.e === 'take') { SFX.take(); for (const g of board.querySelectorAll(`[data-own="${e.at}"],[data-edge="${e.at}"]`)) g.setAttribute('class', e.side ? 'foe' : 'me'); await wait(180); }
     if (e.e === 'armor') { SFX.build(); syncPorts(); float(e.at, 'Armor Up!', '#ffd35c'); if (e.side) toast(`${s.names[1]} armored the fort`, 1300); await wait(500); }
     if (e.e === 'worn') { syncPorts(); float(e.at, 'Battery used up', '#ffd35c'); await wait(450); }
     if (e.e === 'raze') { syncPorts(); float(e.at, 'Destroyed', '#ffd35c'); await wait(500); }

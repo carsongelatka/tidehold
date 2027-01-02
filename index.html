@@ -224,6 +224,8 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
   .hits{grid-template-columns:1fr;gap:12px;margin-top:12px}.hits .side,.hits .side+.side{margin:0}.hits .side+.side{grid-template-columns:44px minmax(0,1fr);border:0;padding:3px 6px}.hits .side+.side>svg{width:44px;height:50px}.hits .side+.side h4{font-size:15px}.hits .side+.side .bar{line-height:1.3}
   .lots .hits .long{display:none}.lots .hits{grid-template-columns:1fr 1fr;gap:8px 10px}.lots .hits .side{grid-template-columns:30px minmax(0,1fr)!important;gap:5px;padding:3px!important;border:0}.lots .hits .side>svg{width:30px!important;height:36px!important}.lots .hits .side h4{font-size:13px!important}.lots .hits .bar{grid-template-columns:42px minmax(0,1fr) 34px;gap:4px;font-size:12.5px}
 }
+/* Port outlines: a dark line keeps the color clear of the grass. */
+[data-edge]{fill:none;stroke-linejoin:round}[data-edge] path{stroke:#28150c;stroke-opacity:.4;stroke-width:7.5}[data-edge] .edge{stroke:#fff;stroke-opacity:1;stroke-width:4.5;transition:stroke .35s}[data-edge].me .edge{stroke:#e8402c}[data-edge].foe .edge{stroke:#4450c4}
 /* Website only: store icons, review bar and the review dialog. */
 #stores{display:grid;grid-template-columns:1fr 1fr;gap:10px}#stores p{display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 6px;border-radius:10px;background:var(--seam);font-size:13.5px;line-height:1.2;font-weight:800;color:var(--gold)}#stores svg{width:30px;height:30px;flex:none}#stores b{display:block;font:700 16px/1.15 var(--show);color:#fff;white-space:nowrap}
 #review{width:100%;background:var(--gold);color:var(--ink);font:700 18px/1 var(--show);min-height:48px;box-shadow:inset 0 -4px 0 #c98a12}
@@ -282,15 +284,15 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 </main>
 
 <dialog id="box"></dialog>
-<script src="engine.js?v=420b57b425"></script>
-<script src="art.js?v=420b57b425"></script>
-<script src="game.js?v=420b57b425"></script>
-<script src="reviews.js?v=420b57b425"></script>
-<script src="tutorial.js?v=420b57b425"></script>
+<script src="engine.js?v=d1d684fdb3"></script>
+<script src="art.js?v=d1d684fdb3"></script>
+<script src="game.js?v=d1d684fdb3"></script>
+<script src="reviews.js?v=d1d684fdb3"></script>
+<script src="tutorial.js?v=d1d684fdb3"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // If the browser opened an older saved copy, load the new one. Never during a battle or while a box is open.
 {
-  const MINE = '420b57b425', check = async () => {
+  const MINE = 'd1d684fdb3', check = async () => {
     try {
       const { version } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
       if (!version || version === MINE || sessionStorage.getItem('updated') === version) return;
