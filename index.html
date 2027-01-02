@@ -5,7 +5,7 @@
 <title>Crabbeard</title>
 <meta name="description" content="A free turn-based pirate strategy game. Claim ports, build your crew and trap rivals before the tide comes in.">
 <meta property="og:type" content="website"><meta property="og:title" content="Crabbeard"><meta property="og:description" content="A free turn-based pirate strategy game. Claim ports, build your crew and trap rivals before the tide comes in.">
-<meta property="og:url" content="https://carsongelatka.github.io/tidehold/"><meta property="og:image" content="https://carsongelatka.github.io/tidehold/share.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://crabbeard.com/"><meta property="og:image" content="https://crabbeard.com/share.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Crabbeard"><meta name="mobile-web-app-capable" content="yes">
@@ -282,15 +282,15 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 </main>
 
 <dialog id="box"></dialog>
-<script src="engine.js?v=e99644866d"></script>
-<script src="art.js?v=e99644866d"></script>
-<script src="game.js?v=e99644866d"></script>
-<script src="reviews.js?v=e99644866d"></script>
-<script src="tutorial.js?v=e99644866d"></script>
+<script src="engine.js?v=420b57b425"></script>
+<script src="art.js?v=420b57b425"></script>
+<script src="game.js?v=420b57b425"></script>
+<script src="reviews.js?v=420b57b425"></script>
+<script src="tutorial.js?v=420b57b425"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // If the browser opened an older saved copy, load the new one. Never during a battle or while a box is open.
 {
-  const MINE = 'e99644866d', check = async () => {
+  const MINE = '420b57b425', check = async () => {
     try {
       const { version } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
       if (!version || version === MINE || sessionStorage.getItem('updated') === version) return;
