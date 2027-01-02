@@ -184,14 +184,18 @@ function swell(s, ev, rnd = Math.random) {
 }
 // Storms on the island come at random. Clouds gather at the start of a round and show what is coming, and it hits once the undead have moved.
 // bolt: lightning on the marked tiles, friend or foe, knocking out any port there. wave: crew beside the sea are battered, except Crabs, and it throws extra undead ashore.
-// wet: nothing that needs gunpowder can fire during the next round.
+// wet: nothing that needs gunpowder can fire for a round or more.
+// Each storm in a run is stronger than the last. From the third on it's a hurricane: two kinds at once.
 // least: the chance that a run has at least 1 storm, at least 2, and so on. So 50% have one, 25% two, 11% three, 1% four, and about 1 in 300 more.
-const GALE = { least: [.873, .373, .123, .013, .003, .0005], first: 5, bolts: 6, bolt: 5, wave: 4, surge: .4, lure: 6 };
+const GALE = { least: [.873, .373, .123, .013, .003, .0005], first: 5, lure: 6, scars: 3,
+  power: [{ bolts: 6, bolt: 5, wave: 4, surge: .4, rain: 1 }, { bolts: 8, bolt: 6, wave: 5, surge: .7, rain: 2 }, { bolts: 8, bolt: 6, wave: 5, surge: .7, rain: 2 }] };
+const force = n => GALE.power[Math.min(n, GALE.power.length) - 1];
 const dryLand = (s, i) => s.map[i] !== '.' && s.map[i] !== '~';
 const bySea = (s, i) => dryLand(s, i) && (NEAR[i].length < 6 || NEAR[i].some(j => !dryLand(s, j)));
-const isWet = s => !!s.flood && s.wet === s.round;
+const isWet = s => !!s.flood && s.wet >= s.round;
 // What the coming storm would do to u if it were on tile i when it hits.
-const galeHits = (s, u, i = u.at) => !s.gale ? 0 : s.gale.kind === 'bolt' ? s.gale.tiles.includes(i) ? GALE.bolt : 0 : s.gale.kind === 'wave' && !u.side && u.t !== 'C' && bySea(s, i) ? GALE.wave : 0;
+const galePart = (s, kind, tiles, n, u, i) => kind === 'bolt' ? tiles.includes(i) ? force(n).bolt : 0 : kind === 'wave' && !u.side && u.t !== 'C' && bySea(s, i) ? force(n).wave : 0;
+const galeHits = (s, u, i = u.at) => !s.gale ? 0 : s.gale.kinds.reduce((sum, k) => sum + galePart(s, k, s.gale.tiles, s.gale.n, u, i), 0);
 // The rounds when a new run's storms will gather, at most one between two sinkings of the shore. Nearly every run has to last long enough to meet them,
 // so they come early for a new player, and are spread further for someone whose best run is longer.
 function omens(rnd = Math.random, best = 0) {
@@ -201,21 +205,29 @@ function omens(rnd = Math.random, best = 0) {
   return gaps.map(k => k < 0 ? GALE.first - 2 : GALE.first + k * FLOOD.gap + Math.floor(rnd() * 2));
 }
 function brew(s, ev, rnd) {
-  const kinds = ['bolt', 'wave', 'wet'].filter(k => k !== s.lastGale), kind = kinds[Math.floor(rnd() * kinds.length)], tiles = [];
-  if (kind === 'bolt') {
+  const n = (s.storms || 0) + 1, all = ['bolt', 'wave', 'wet'], any = l => l[Math.floor(rnd() * l.length)], pick = any(n > 2 ? all : all.filter(k => k !== s.lastGale)), tiles = [];
+  const kinds = n > 2 ? all.filter(k => k !== pick) : [pick]; // a hurricane is everything but one
+  if (kinds.includes('bolt')) {
     // Lightning is drawn to your crew and to ports, but never the fort. As the island shrinks there are fewer bolts.
-    const land = XY.map((_, i) => i).filter(i => dryLand(s, i) && i !== s.keep[0]), pull = i => at(s, i)?.side === 0 ? GALE.lure : s.map[i] === 'v' ? 3 : 1, count = Math.min(GALE.bolts, Math.floor(land.length / 3));
+    const land = XY.map((_, i) => i).filter(i => dryLand(s, i) && i !== s.keep[0]), pull = i => at(s, i)?.side === 0 ? GALE.lure : s.map[i] === 'v' ? 3 : 1, count = Math.min(force(n).bolts, Math.floor(land.length / 3));
     while (tiles.length < count) { let x = rnd() * land.reduce((n, i) => n + pull(i), 0), k = 0; while ((x -= pull(land[k])) > 0 && k < land.length - 1) k++; tiles.push(...land.splice(k, 1)); }
   }
-  s.gale = { kind, tiles }; s.lastGale = kind; s.gales = s.gales.slice(1); ev.push({ e: 'brew', kind });
+  s.gale = { kinds, tiles, n }; s.storms = n; s.lastGale = pick; s.gales = s.gales.slice(1); ev.push({ e: 'brew', kinds, n });
 }
 function blow(s, ev, rnd) {
-  const { kind, tiles } = s.gale, hits = s.units.map(u => [u, galeHits(s, u)]).filter(([, n]) => n);
-  s.gale = null; s.calm = s.round + 2; ev.push({ e: 'gale', kind, tiles });
-  if (kind === 'wet') s.wet = s.round + 1;
-  if (kind === 'wave') s.owing = [...s.owing, ...Array(Math.ceil(s.wave * GALE.surge)).fill('Z')];
-  for (const i of tiles) if (s.map[i] === 'v') batter(s, i, ev, !!s.cracked[i]);
-  for (const [u, n] of hits) hurt(s, u.id, Math.min(n, u.hp), ev, u.side, kind === 'bolt' ? 'struck' : 'drown');
+  const { kinds, tiles, n } = s.gale, p = force(n), marks = [], land = XY.map((_, i) => i).filter(i => dryLand(s, i) && s.map[i] !== 'K');
+  const strew = (k, from, count) => { const l = from.filter(i => 'gj'.includes(s.map[i])); while (count-- > 0 && l.length) marks.push({ at: l.splice(Math.floor(rnd() * l.length), 1)[0], k }); };
+  s.gale = null; s.calm = s.round + 2;
+  kinds.forEach((kind, k) => {
+    const hits = s.units.map(u => [u, galePart(s, kind, tiles, n, u, u.at)]).filter(([, d]) => d);
+    ev.push({ e: 'gale', kind, n, tiles: kind === 'bolt' ? tiles : [], first: !k, last: k === kinds.length - 1 });
+    if (kind === 'bolt') for (const i of tiles) { marks.push({ at: i, k: s.map[i] === 'v' ? 'fire' : 'burn' }); if (s.map[i] === 'v') batter(s, i, ev, !!s.cracked[i]); }
+    if (kind === 'wave') { s.owing = [...s.owing, ...Array(Math.ceil(s.wave * p.surge)).fill('Z')]; strew('drift', land.filter(i => bySea(s, i)), 5); }
+    if (kind === 'wet') { s.wet = s.round + p.rain; strew('pool', land, 7); }
+    for (const [u, d] of hits) if (s.units.includes(u)) { const at = ev.length; hurt(s, u.id, Math.min(d, u.hp), ev, u.side, kind === 'bolt' ? 'struck' : 'drown'); ev[at].gale = kind; }
+  });
+  // What the storm leaves on the island for a few rounds. Only for show.
+  s.scars = { until: s.round + GALE.scars, marks };
 }
 const sinksSoon = (s, i) => !!s.flood && s.sink.length > 0 && s.round >= s.sinkAt - 1 && s.sink[0].includes(i);
 const st = (s, u) => s.stats[u.side][u.t];
@@ -666,5 +678,5 @@ const MODES = {
   hard: ['Hard', 'Rivals are smarter from the start, and later ones earn extra gold.', [[2, 0], [3, 0], [3, 0], [3, 2], [3, 2], [3, 2]]],
 };
 const rivalAt = (level, mode) => { const [skill, bonus] = MODES[mode][2][level]; return { skill, bonus }; };
-globalThis.Tide = { GALE, omens, galeHits, bySea, isWet, holdsAll, digs, UNDEAD, FLOOD, newFlood, deadStats, sinksSoon, wades, ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
+globalThis.Tide = { GALE, force, omens, galeHits, bySea, isWet, holdsAll, digs, UNDEAD, FLOOD, newFlood, deadStats, sinksSoon, wades, ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
 }
