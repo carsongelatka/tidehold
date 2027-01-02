@@ -35,7 +35,7 @@ const SPECIALS = {
   S: { name: 'Shove', wait: 3, text: 'Deal 2 and push an enemy back a tile. In the sea, it drowns. Fails on Crabs, captains, forts, batteries and anyone healthier than you.' },
   A: { name: 'Aimed shot', wait: 3, text: 'Hit an enemy up to 3 tiles away for 1 extra damage, ignoring cover. Only if the Musketeer hasn’t moved.' },
   R: { name: 'Fly', wait: 3, text: 'Land on any free tile within 4, over water and enemies, then attack as normal.' },
-  N: { name: 'Fire', wait: 3, text: 'Hit any enemy you can see, anywhere on the map, or destroy a rival port nobody is standing in. Everyone within 1 tile of the target takes 3 damage, your own crew too. Only if the Cannon hasn’t moved.' },
+  N: { name: 'Fire', wait: 3, text: 'Hit any enemy you can see, or any empty port that isn’t yours, anywhere on the map. Everyone within 1 tile of the target takes 3 damage. A direct hit on a port knocks it out, or destroys it for good if nobody owns it. Only if the Cannon hasn’t moved.' },
   C: { name: 'Pinch', wait: 3, text: 'Deal 3 damage and hold an enemy so it can’t move next turn. Hold one on the sand and the tide does the rest.' },
   broadside: { name: 'Broadside', wait: 4, text: 'Your ship fires on an enemy within 3 tiles: 4 damage, and 2 to enemies beside it.' },
   rally: { name: 'Rally', wait: 4, text: 'A crew member within 2 tiles who has already acted gets a whole new turn.' },
@@ -129,7 +129,7 @@ function newGame(o) {
   const s = { v: 2, map, tide: o.tide, flips: {}, allowed: o.units, build: !!o.build, skill: o.skill, par: o.par, name: o.name, level: o.level ?? -1,
     captain: o.captain || ['broadside', 'broadside'], names: o.names || [CAPTAINS[o.captain?.[0]] || 'Captain Brack', 'The rival captain'], perks, stats: perks.map(statsWith),
     bonus: [has(0, 'dues') ? 1 : 0, (o.bonus || 0) + (has(1, 'dues') ? 1 : 0)], swim: [0, 1].map(k => has(k, 'swim') ? 2 : 0),
-    round: 1, side: 0, gold: [0, 1].map(k => o.gold + (has(k, 'pockets') ? 5 : 0)), units: [], own: {}, since: {}, built: {}, fuse: {}, spent: [false, false], armor: [false, false], loot: [0, 0], next: 1, won: null, how: '', lost: [0, 0], fallen: ['', ''], startGold: o.gold, startBonus: o.bonus || 0 };
+    round: 1, side: 0, gold: [0, 1].map(k => o.gold + (has(k, 'pockets') ? 5 : 0)), units: [], own: {}, since: {}, built: {}, fuse: {}, cracked: {}, spent: [false, false], armor: [false, false], loot: [0, 0], next: 1, won: null, how: '', lost: [0, 0], fallen: ['', ''], startGold: o.gold, startBonus: o.bonus || 0 };
   const top = map.indexOf('K'); s.keep = [58 - top, top];
   const spots = NEAR[top].filter(i => map[i] !== '~' && map[i] !== '.').sort((a, b) => roads(map).land[58 - top][a] - roads(map).land[58 - top][b]);
   for (const k of [1, 0]) { ['S', 'A', ...(has(k, 'extra') ? ['S'] : [])].forEach((t, n) => spots[n] !== undefined && add(s, k, t, k ? spots[n] : 58 - spots[n])); add(s, k, 'H', s.keep[k]); }
@@ -138,7 +138,7 @@ function newGame(o) {
 }
 // Outlast the Flood. Your fort stands in the middle of a round island, and the undead come from every side.
 // sink lists the stretches of shore the sea will take, in order; the next one goes at the end of round sinkAt.
-function newFlood(captain = 'broadside', rnd = Math.random) {
+function newFlood(captain = 'broadside', rnd = Math.random, best = 0) {
   const mid = 29, ring = n => XY.map((_, i) => i).filter(i => DIST[mid][i] === n).sort((a, b) => turn(a) - turn(b)), turn = i => { const [q, r] = cube(XY[i]), [p, t] = cube(XY[mid]); return Math.atan2((r - t) * .866, q - p + (r - t) / 2); };
   const two = ring(2), three = ring(3), m = XY.map((_, i) => DIST[mid][i] > 3 ? '.' : 'g'), any = l => l[Math.floor(rnd() * l.length)];
   m[mid] = 'K';
@@ -148,7 +148,7 @@ function newFlood(captain = 'broadside', rnd = Math.random) {
   const cut = l => { const k = Math.floor(rnd() * l.length), r = [...l.slice(k), ...l.slice(0, k)], n = l.length / 3, a = [0, 1, 2].map(x => r.slice(x * n, x * n + n)); return a.map(x => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]); };
   const s = newGame({ name: 'Outlast the Flood', map: m.join(''), tide: 'H', units: 'SARCN', build: true, skill: 2, gold: 10, par: 0, captain: [captain, captain], names: [CAPTAINS[captain], 'The undead'] });
   s.units = s.units.filter(u => !u.side); s.keep = [mid, -1];
-  Object.assign(s, { flood: true, sink: [...cut(three), ...cut(two)], sinkAt: FLOOD.first, wave: 0, owing: [] }); s.stats[1] = deadStats(0);
+  Object.assign(s, { flood: true, sink: [...cut(three), ...cut(two)], sinkAt: FLOOD.first, wave: 0, owing: [], gales: omens(rnd, best) }); s.stats[1] = deadStats(0);
   rise(s, [], rnd); return s;
 }
 // The next wave comes out of the water, as far from your crew as it can. Any that don't fit wait for the next round.
@@ -169,27 +169,74 @@ function wadeIn(s, ev, rnd) {
 }
 // The end of a round on the island: the sea may take a stretch of shore, then the next wave may come.
 function swell(s, ev, rnd = Math.random) {
+  if (s.gale) blow(s, ev, rnd);
   if (s.sink.length && s.round >= s.sinkAt) {
     const gone = s.sink[0]; s.sink = s.sink.slice(1); s.sinkAt = s.round + FLOOD.gap;
     s.map = [...s.map].map((c, i) => gone.includes(i) ? '.' : c).join('');
-    for (const i of gone) for (const k of ['own', 'since', 'built', 'fuse']) delete s[k][i];
+    for (const i of gone) for (const k of ['own', 'since', 'built', 'fuse', 'cracked']) delete s[k][i];
     for (const u of [...s.units]) if (gone.includes(u.at) && !wades(u.t)) lose(s, u, ev, 'drown');
     ev.push({ e: 'sink', tiles: gone });
   }
   s.round++;
   if (s.round % FLOOD.every === 1) rise(s, ev, rnd); else if (s.owing.length) wadeIn(s, ev, rnd);
+  // Never in a round when the sea is about to take more shore: one thing at a time.
+  if (s.round >= s.gales[0] && s.round >= (s.calm || 0) && !(s.sink.length && s.round >= s.sinkAt)) brew(s, ev, rnd);
+}
+// Storms on the island come at random. Clouds gather at the start of a round and show what is coming, and it hits once the undead have moved.
+// bolt: lightning on the marked tiles, friend or foe, knocking out any port there. wave: crew beside the sea are battered, except Crabs, and it throws extra undead ashore.
+// wet: nothing that needs gunpowder can fire during the next round.
+// least: the chance that a run has at least 1 storm, at least 2, and so on. So 50% have one, 25% two, 11% three, 1% four, and about 1 in 300 more.
+const GALE = { least: [.873, .373, .123, .013, .003, .0005], first: 5, bolts: 6, bolt: 5, wave: 4, surge: .4, lure: 6 };
+const dryLand = (s, i) => s.map[i] !== '.' && s.map[i] !== '~';
+const bySea = (s, i) => dryLand(s, i) && (NEAR[i].length < 6 || NEAR[i].some(j => !dryLand(s, j)));
+const isWet = s => !!s.flood && s.wet === s.round;
+// What the coming storm would do to u if it were on tile i when it hits.
+const galeHits = (s, u, i = u.at) => !s.gale ? 0 : s.gale.kind === 'bolt' ? s.gale.tiles.includes(i) ? GALE.bolt : 0 : s.gale.kind === 'wave' && !u.side && u.t !== 'C' && bySea(s, i) ? GALE.wave : 0;
+// The rounds when a new run's storms will gather, at most one between two sinkings of the shore. Nearly every run has to last long enough to meet them,
+// so they come early for a new player, and are spread further for someone whose best run is longer.
+function omens(rnd = Math.random, best = 0) {
+  const x = rnd(), n = GALE.least.filter(p => x < p).length, from = n > 2 ? -1 : 0, to = Math.max(1, from + n - 1, Math.floor((best * 1.4 - 1 - GALE.first) / FLOOD.gap)), gaps = [];
+  for (let k = from; k <= to; k++) gaps.push(k);
+  while (gaps.length > n) gaps.splice(Math.floor(rnd() * gaps.length), 1);
+  return gaps.map(k => k < 0 ? GALE.first - 2 : GALE.first + k * FLOOD.gap + Math.floor(rnd() * 2));
+}
+function brew(s, ev, rnd) {
+  const kinds = ['bolt', 'wave', 'wet'].filter(k => k !== s.lastGale), kind = kinds[Math.floor(rnd() * kinds.length)], tiles = [];
+  if (kind === 'bolt') {
+    // Lightning is drawn to your crew and to ports, but never the fort. As the island shrinks there are fewer bolts.
+    const land = XY.map((_, i) => i).filter(i => dryLand(s, i) && i !== s.keep[0]), pull = i => at(s, i)?.side === 0 ? GALE.lure : s.map[i] === 'v' ? 3 : 1, count = Math.min(GALE.bolts, Math.floor(land.length / 3));
+    while (tiles.length < count) { let x = rnd() * land.reduce((n, i) => n + pull(i), 0), k = 0; while ((x -= pull(land[k])) > 0 && k < land.length - 1) k++; tiles.push(...land.splice(k, 1)); }
+  }
+  s.gale = { kind, tiles }; s.lastGale = kind; s.gales = s.gales.slice(1); ev.push({ e: 'brew', kind });
+}
+function blow(s, ev, rnd) {
+  const { kind, tiles } = s.gale, hits = s.units.map(u => [u, galeHits(s, u)]).filter(([, n]) => n);
+  s.gale = null; s.calm = s.round + 2; ev.push({ e: 'gale', kind, tiles });
+  if (kind === 'wet') s.wet = s.round + 1;
+  if (kind === 'wave') s.owing = [...s.owing, ...Array(Math.ceil(s.wave * GALE.surge)).fill('Z')];
+  for (const i of tiles) if (s.map[i] === 'v') batter(s, i, ev, !!s.cracked[i]);
+  for (const [u, n] of hits) hurt(s, u.id, Math.min(n, u.hp), ev, u.side, kind === 'bolt' ? 'struck' : 'drown');
 }
 const sinksSoon = (s, i) => !!s.flood && s.sink.length > 0 && s.round >= s.sinkAt - 1 && s.sink[0].includes(i);
 const st = (s, u) => s.stats[u.side][u.t];
 // A port held for this many rounds in a row lets its owner hire there. Losing it starts the count again.
 const SETTLE = 3;
-function claim(s, i, side) { if (s.own[i] !== side) { s.own[i] = side; s.since[i] = s.round; } }
+function claim(s, i, side) { if (s.own[i] !== side) { s.own[i] = side; s.since[i] = s.round; delete s.cracked[i]; } }
+// A direct hit from a Cannon knocks out a port, but a blast beside it does nothing to it. Once it's out, nobody owns it and its building is gone. Claiming it repairs it.
+// A port nobody owns, whether knocked out or never claimed, is rubble ('x' on the map) after one hit, for the rest of the battle.
+// Lightning is weaker: it only finishes off a port that was already knocked out.
+const doomed = (s, i) => s.own[i] === undefined;
+function batter(s, i, ev, gone = doomed(s, i)) {
+  for (const k of ['own', 'since', 'built', 'fuse']) delete s[k][i];
+  if (gone) { delete s.cracked[i]; s.map = s.map.slice(0, i) + 'x' + s.map.slice(i + 1); } else s.cracked[i] = true;
+  ev.push({ e: gone ? 'ruin' : 'raze', at: i });
+}
 const settles = (s, i) => Math.max(0, SETTLE - (s.round - s.since[i]));
 function add(s, side, t, at) {
   const u = { id: s.next++, side, t, at, hp: s.stats[side][t].hp, moved: true, done: true, cd: 0, held: false };
   s.units.push(u); if (s.map[at] === 'v') claim(s, at, side); return u;
 }
-const clone = s => ({ ...s, flips: { ...s.flips }, gold: [...s.gold], lost: [...s.lost], fallen: [...s.fallen], loot: [...s.loot], swim: [...s.swim], own: { ...s.own }, since: { ...s.since }, built: { ...s.built }, fuse: { ...s.fuse }, spent: [...s.spent], armor: [...s.armor], units: s.units.map(u => ({ ...u })) });
+const clone = s => ({ ...s, flips: { ...s.flips }, gold: [...s.gold], lost: [...s.lost], fallen: [...s.fallen], loot: [...s.loot], swim: [...s.swim], own: { ...s.own }, since: { ...s.since }, built: { ...s.built }, fuse: { ...s.fuse }, cracked: { ...s.cracked }, spent: [...s.spent], armor: [...s.armor], units: s.units.map(u => ({ ...u })) });
 
 const isLow = (s, round = s.round) => (s.tide[(round - 1) % s.tide.length] === 'L') !== !!s.flips[round];
 const floodsAfter = (s, round = s.round) => isLow(s, round) && !isLow(s, round + 1);
@@ -203,6 +250,10 @@ const income = (s, side) => { let n = 3 + s.bonus[side] - (side && s.skill === 1
 const stormy = (s, r = s.round) => !s.flood && r >= STORM;
 const crew = (s, k) => s.units.filter(u => u.side === k).length + (s.unseen?.[1 - k] || 0);
 const ahead = s => { if (s.flood) return null; const d = ports(s, 0) - ports(s, 1) || (stormy(s) ? crew(s, 0) - crew(s, 1) : 0); return d > 0 ? 0 : d < 0 ? 1 : null; };
+
+// Whoever holds every port still standing digs up 2 chests a round, as in the storm.
+const holdsAll = (s, side) => ports(s, side) > 0 && ports(s, side) === [...s.map].filter(c => c === 'v').length;
+const digs = s => stormy(s) || holdsAll(s, ahead(s)) ? 2 : 1;
 
 // ---- Jungle ----
 // A unit of `side` on tile i can't be seen while it is in jungle with no rival next to it.
@@ -245,7 +296,7 @@ function pathTo(s, u, to) {
 const cover = (s, u, i) => s.built[i] === 'F' ? 3 : ({ h: 2, K: 2, v: 1, '.': wades(u.t) ? 0 : -1 })[s.map[i]] || 0;
 // How far a unit can attack from a tile: Musketeers see further from the rocks.
 // One that covers more than a tile in a turn (`ran`) can't shoot until its next.
-const range = (s, u, i = u.at) => u.t === 'A' && (u.ran || DIST[u.at][i] > 1) ? 0 : st(s, u).rng + (u.t === 'A' && s.map[i] === 'h' ? 1 : 0);
+const range = (s, u, i = u.at) => u.t === 'A' && (u.ran || isWet(s) || DIST[u.at][i] > 1) ? 0 : st(s, u).rng + (u.t === 'A' && s.map[i] === 'h' ? 1 : 0);
 function damage(s, a, b, atTile = b.at, reply = false) {
   const extra = a.t === 'S' && b.t === 'R' ? 3 : 0;
   return Math.max(1, st(s, a).atk + extra - (reply ? 2 : 0) - cover(s, b, atTile));
@@ -264,11 +315,12 @@ const heldFast = (s, v) => 'CHBD'.includes(v.t) || s.map[v.at] === 'K' || s.buil
 function aims(s, u, from = u.at, moved = u.moved) {
   if (u.cd || u.done) return [];
   const foes = s.units.filter(v => v.side !== u.side && sees(s, u, v, from)), k = special(s, u);
+  if (isWet(s) && (k === 'A' || k === 'N')) return [];
   if (k === 'S') return foes.filter(v => DIST[from][v.at] === 1 && !heldFast(s, v) && v.hp <= u.hp).map(v => v.at);
   if (k === 'A') return moved || from !== u.at ? [] : foes.filter(v => DIST[from][v.at] <= 3).map(v => v.at);
   if (k === 'C') return foes.filter(v => DIST[from][v.at] === 1).map(v => v.at);
   if (k === 'R') return moved || u.held ? [] : XY.map((_, i) => i).filter(i => i !== u.at && DIST[from][i] <= 4 && s.map[i] !== 'K' && s.map[i] !== 'j' && canStand(s, 'R', i) && !at(s, i));
-  if (k === 'N') return moved || from !== u.at ? [] : [...foes.map(v => v.at), ...Object.keys(s.own).map(Number).filter(i => s.own[i] !== u.side && !at(s, i))];
+  if (k === 'N') return moved || from !== u.at ? [] : [...foes.map(v => v.at), ...XY.map((_, i) => i).filter(i => s.map[i] === 'v' && s.own[i] !== u.side && !at(s, i))];
   if (k === 'broadside') return foes.filter(v => DIST[from][v.at] <= 3).map(v => v.at);
   if (k === 'tide' && s.flood && !s.sink.length) return []; // nothing left to hold back
   if (k === 'rally') return s.units.filter(v => v.side === u.side && v.id !== u.id && v.done && DIST[from][v.at] <= 2).map(v => v.at);
@@ -288,7 +340,8 @@ function preview(s, u, tile, from = u.at) {
   if (k === 'C') return { k, hurt: [hurt(v, 3)], hold: true };
   if (k === 'N') { // the blast spares nobody, friend or foe, and cover doesn't help against it
     const near = s.units.filter(w => DIST[w.at][tile] === 1).map(w => hurt(w, SPLASH));
-    return v ? { k, hurt: [hurt(v, Math.max(SPLASH, damage(s, u, v))), ...near] } : { k, raze: true, hurt: near };
+    const ports = s.map[tile] === 'v' ? [{ i: tile, side: s.own[tile], gone: doomed(s, tile) }] : [];
+    return { k, ports, hurt: v ? [hurt(v, Math.max(SPLASH, damage(s, u, v))), ...near] : near };
   }
   if (k === 'broadside') return { k, hurt: [hurt(v, 4), ...s.units.filter(w => w.side !== u.side && DIST[w.at][tile] === 1).map(w => hurt(w, 2))] };
   return { k, hurt: [] };
@@ -321,10 +374,10 @@ function lose(s, u, ev, e) {
   } else if (u.t === 'H') chest(s, 1 - u.side, 2, ev, 'captain');
 }
 // Only a rival's hits stop a unit from healing, not its own side's blast.
-function hurt(s, id, n, ev, by = -1) { const v = byId(s, id); v.hp -= n; if (v.side !== by) v.hit = true; ev.push({ e: 'hurt', id, n, at: v.at }); if (v.hp <= 0) lose(s, v, ev, 'die'); }
+function hurt(s, id, n, ev, by = -1, how = 'die') { const v = byId(s, id); v.hp -= n; if (v.side !== by) v.hit = true; ev.push({ e: 'hurt', id, n, at: v.at }); if (v.hp <= 0) lose(s, v, ev, how); }
 function arrive(s, u, ev) {
   if (s.map[u.at] === 'v' && s.own[u.at] !== u.side) {
-    const had = s.built[u.at]; claim(s, u.at, u.side); ev.push({ e: 'take', at: u.at, side: u.side });
+    const had = s.built[u.at], fixed = !!s.cracked[u.at]; claim(s, u.at, u.side); ev.push({ e: 'take', at: u.at, side: u.side, fixed });
     if (had) { delete s.built[u.at]; s.gold[u.side] += 3; ev.push({ e: 'burn', at: u.at, side: u.side }); }
   }
   if (u.at === s.keep[1 - u.side]) { s.won = u.side; s.how = 'keep'; ev.push({ e: 'win', side: u.side }); }
@@ -359,7 +412,7 @@ function resolve(s, a, quiet, dark) {
     if (k === 'rally') { v.moved = v.done = v.ran = false; ev.push({ e: 'rally', id: v.id, at: v.at }); }
     if (k === 'tide' && s.flood) { s.sinkAt++; ev.push({ e: 'stay', at: u.at }); }
     else if (k === 'tide') { s.flips[s.round + 1] = !s.flips[s.round + 1]; ev.push({ e: 'flip', low: isLow(s, s.round + 1) }); }
-    if (p.raze) { delete s.own[a.at]; delete s.since[a.at]; delete s.built[a.at]; ev.push({ e: 'raze', at: a.at }); }
+    for (const q of p.ports || []) batter(s, q.i, ev);
     if (p.sea) lose(s, v, ev, 'drown');
     else {
       if (p.to !== undefined && p.to !== v.at) { v.at = p.to; ev.push({ e: 'push', id: v.id, to: p.to }); }
@@ -389,11 +442,13 @@ function endTurn(s) {
   if (me === 1) {
     if (floodsAfter(s)) for (const u of [...s.units]) if (s.map[u.at] === '.' && u.t !== 'C') { lose(s, u, ev, 'drown'); if (s.won !== null) return ev; }
     const lead = ahead(s);
-    if (lead !== null) { chest(s, lead, stormy(s) ? 2 : 1, ev); if (s.won !== null) return ev; }
+    if (lead !== null) { chest(s, lead, digs(s), ev, !stormy(s) && digs(s) > 1 ? 'all' : undefined); if (s.won !== null) return ev; }
     if (s.flood) swell(s, ev); else {
     const was = isLow(s); s.round++; if (was !== isLow(s)) ev.push({ e: 'tide', low: isLow(s) }); if (s.round === STORM) ev.push({ e: 'storm' });
     }
   }
+  // Anyone standing in a port that was knocked out around them takes it back at the end of their turn.
+  for (const u of s.units) if (u.side === me && s.map[u.at] === 'v' && s.own[u.at] === undefined) { claim(s, u.at, me); ev.push({ e: 'take', at: u.at, side: me, fixed: true }); }
   s.side = 1 - me;
   if (s.round > 1) s.gold[s.side] += income(s, s.side);
   for (const u of s.units) if (u.side === s.side) {
@@ -405,11 +460,11 @@ function endTurn(s) {
   for (const k in s.own) if (s.own[k] === s.side && s.round - s.since[k] === SETTLE && s.built[k] !== 'T' && !(s.flood && s.side)) ev.push({ e: 'settle', at: +k, side: s.side });
   const near = (i, n) => s.units.filter(w => w.side !== s.side && DIST[i][w.at] <= n && !hidden(s, w)).sort((a, b) => a.hp - b.hp || a.id - b.id);
   const fire = (from, v, n) => { ev.push({ e: 'shot', from, to: v.at }); hurt(s, v.id, Math.min(n, v.hp), ev); };
-  for (const k in s.built) if (s.built[k] === 'F' && s.own[k] === s.side && s.won === null) {
+  for (const k in s.built) if (s.built[k] === 'F' && s.own[k] === s.side && s.won === null && !isWet(s)) {
     const v = near(k, 2)[0]; if (v) fire(+k, v, BATTERY.hit);
     if (--s.fuse[k] <= 0) { delete s.built[k]; ev.push({ e: 'worn', at: +k, side: s.side }); }
   }
-  if (s.armor[s.side]) for (const v of near(s.keep[s.side], ARMOR.reach)) if (s.won === null) fire(s.keep[s.side], v, ARMOR.hit);
+  if (s.armor[s.side] && !isWet(s)) for (const v of near(s.keep[s.side], ARMOR.reach)) if (s.won === null) fire(s.keep[s.side], v, ARMOR.hit);
   return ev;
 }
 
@@ -450,8 +505,15 @@ function castValue(s, u, tile, from) {
     return sum * sign - 3;
   }
   for (const h of p.hurt) { const w = byId(s, h.id), vw = WORTH[w.t]; v += (vw * h.n / st(s, w).hp * 1.5 + (h.kills ? vw * .9 + 3 : 0)) * (w.side === u.side ? -1.2 : 1); }
-  if (p.raze) return v + 6.6 + (s.built[tile] ? 4 : 0) + (ahead(s) === u.side ? 0 : 3);
-  const w = at(s, tile);
+  if (p.ports?.length) {
+    const lead = ahead(s); let hit = false;
+    for (const q of p.ports) {
+      const b = s.built[q.i] ? 4 : 0;
+      if (q.side === u.side) v -= 8 + b; else if (q.side === undefined) v += lead === u.side ? 2.5 : -1.5; else { v += (at(s, q.i) ? 3.5 : 6.6) + b; hit = true; }
+    }
+    if (hit && lead !== u.side) v += holdsAll(s, 1 - u.side) ? 5 : 3;
+  }
+  const w = at(s, tile); if (!w) return v;
   if (p.k === 'S' && !p.sea && !p.stuck && s.map[w.at] === 'v') v += 3;
   if (p.hold && !p.hurt[0].kills) v += s.map[w.at] === '.' && w.t !== 'C' && floodsAfter(s, replyRound(s)) ? WORTH[w.t] * 1.8 : 1.5;
   return v;
@@ -465,12 +527,13 @@ function bestMove(s, u, danger, rnd, noise, wary, calm, easy) {
   const lurk = s.unseen?.[me] && [...s.map].some((c, i) => c === 'j' && roads(s.map).land[i][home] <= 4);
   const raid = danger.walk.has(home) || lurk, guard = lurk && !danger.walk.has(home) ? 8 : s.gold[me] >= 4 && s.units.filter(v => v.side === me).length < CAP ? 5 : 45;
   const fly = u.t === 'R' ? aims(s, u).filter(i => !(i in tiles)) : [];
+  const shut = !s.flood && holdsAll(s, 1 - me); // the rival has every port and is digging at double speed
   let best = null; const better = (score, to, then) => { if (!best || score > best.score) best = { to, then, score, fly: fly.includes(to) }; };
   for (const to of [...Object.keys(tiles).map(Number), ...fly]) {
     if (easy && (to === s.keep[1 - me] ? s.round < EASY.peace : u.t === 'H' && DIST[to][home] > EASY.home && to !== u.at)) continue;
     if (to === s.keep[1 - me]) return { to, then: null, score: 9999 };
     let base = pull(s, u, to) + noise * rnd() - (to in tiles ? 0 : 1.5);
-    if (s.map[to] === 'v' && s.own[to] !== me) base += (s.own[to] === undefined ? 7 : 10) + (s.built[to] ? 4 : 0);
+    if (s.map[to] === 'v' && s.own[to] !== me) base += (s.own[to] === undefined ? 7 : 10) + (s.built[to] ? 4 : 0) + (shut ? 4 : 0);
     if (raid && to === home) base += guard;
     if (to === u.at && u.hp < d.hp - 3 && !danger.hurt[to]) base += 2;
     if (s.map[to] === '.' && u.t !== 'C') {
@@ -603,5 +666,5 @@ const MODES = {
   hard: ['Hard', 'Rivals are smarter from the start, and later ones earn extra gold.', [[2, 0], [3, 0], [3, 0], [3, 2], [3, 2], [3, 2]]],
 };
 const rivalAt = (level, mode) => { const [skill, bonus] = MODES[mode][2][level]; return { skill, bonus }; };
-globalThis.Tide = { UNDEAD, FLOOD, newFlood, deadStats, sinksSoon, wades, ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
+globalThis.Tide = { GALE, omens, galeHits, bySea, isWet, holdsAll, digs, UNDEAD, FLOOD, newFlood, deadStats, sinksSoon, wades, ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
 }

@@ -43,6 +43,11 @@ const works = {
   T: `<path d="M-10-2h20v14h-20z" fill="#d9a763"/><path d="M2-2h8v14H2z" fill="#a9783f"/><path d="M-14 0L0-13 14 0z" fill="var(--c)"/><path d="M0-13L14 0H3z" fill="var(--d)"/><path d="M-6 3h6v9h-6z" fill="#ffd35c"/><path d="M9-15h9v8h-9z" fill="#ffc93c"/><path d="M9-17h9v3h-9z" fill="#fff"/><path d="M18-13q5 0 0 5" stroke="#ffc93c" stroke-width="2" fill="none"/>`,
 };
 const port = (x, y, b) => hut(x - 10, y - 13, .85) + (b ? `<g transform="translate(${x + 11} ${y - 17})scale(.82)">${works[b]}</g>` : hut(x + 10, y - 17, .7));
+// A port a Cannon has knocked out: holed roofs, a fallen hut and smoke. Claiming it repairs it.
+const smoke = (x, y) => `<path d="M${x} ${y}q-6-5 0-10t0-10" stroke="#4b4650" stroke-opacity=".55" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+const wrecked = (x, y) => `<ellipse cx="${x}" cy="${y - 4}" rx="23" ry="8" fill="#3a2a1c" opacity=".35"/>${hut(x - 10, y - 13, .85)}<path d="M${x - 15} ${y - 13}l3-4 2 3 3-4 1 5z" fill="${INK}"/><path d="M${x - 8} ${y - 10}l-2 4 3 1-2 4" stroke="${INK}" stroke-width="1.600" fill="none"/><g transform="rotate(24 ${x + 11} ${y - 8})">${hut(x + 11, y - 12, .7)}</g><path d="M${x + 8} ${y - 12}l3-3 2 3 3-2 0 4z" fill="${INK}"/>${smoke(x - 9, y - 18)}${smoke(x + 13, y - 16)}`;
+// A port that is gone for good: scorched ground, charred posts and broken planks.
+const rubble = (x, y) => `<g transform="translate(${x} ${y - 8})"><ellipse cy="3" rx="25" ry="12" fill="#3a2a1c" opacity=".6"/><ellipse cy="3" rx="16" ry="7" fill="#1d130c" opacity=".6"/><path d="M-17 5V-9l3-4 1 5 2-2V5zM8 4V-13l2 4 3-3V4z" fill="#2b1c12"/><path d="M-22 7L0-4l2 4-21 11z" fill="#7a4f2b"/><path d="M-5 11L19 0l2 4L-3 15z" fill="#5a3519"/><path d="M-9 2l5-5 6 1 2 5-6 3z" fill="#8d8577"/><path d="M-3-2l5 0 2 5-4 2z" fill="#a9a192"/><path d="M9 9l4-3 5 2-1 4-6 1z" fill="#8d8577"/><path d="M-20 11l3-2 4 1-1 3-5 1z" fill="#a9a192"/></g>`;
 const fort = `<path d="M-17 12V-9l3.500-5 3.500 5 3.500-5 3.500 5 3.500-5 3.500 5 3.500-5 3.500 5V12z" fill="#a9713c"/><path d="M4 12V-9l3-5 3.500 5 3.500-5 3.500 5V12z" fill="#7a4d26"/><path d="M-17-2h34M-17 6h34" stroke="#5a3519" stroke-width="2"/><path d="M-5 12V3a5 5 0 0 1 10 0v9z" fill="${INK}"/><path d="M0-10V-36" stroke="#4a2a18" stroke-width="2.400"/><path d="M1-36q9-4 20 1v12q-11-5-20-1z" fill="var(--c)"/>${skull(11, -29, .55)}`;
 // Iron plates and a cannon on each side, for a fort that has armored up.
 const guns = `<path d="M-17-2h34v6h-34z" fill="#8d94a3"/><path d="M4-2h13v6H4z" fill="#687083"/>${[-1, 1].map(k => `<g transform="scale(${k} 1)"><path d="M10 1L25-6l3.500 6.500L13 8z" fill="#2b2a35"/><path d="M23.500-6.500l3-1 4 8-3 1z" fill="#11101a"/><circle cx="14" cy="7" r="4.500" fill="#6b4226" stroke="#3d1f0f" stroke-width="1.200"/></g>`).join('')}`;
@@ -76,5 +81,5 @@ const poster = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#
   <path class="swell" d="M-500 330Q90 300 270 320t630-20v130H-500z" fill="#0d6a77"/>
   <g class="me"><ellipse cx="102" cy="305" rx="36" ry="7" fill="#c4954c"/><g transform="translate(102 266)scale(2.300)">${unit('H', 'broadside')}</g><ellipse cx="172" cy="308" rx="34" ry="6" fill="#c4954c"/><g transform="translate(172 283)scale(1.500)">${unit('C')}</g><ellipse cx="238" cy="315" rx="34" ry="6" fill="#c4954c"/><g transform="translate(238 293)scale(.950)">${chest}</g></g>`;
 
-globalThis.Art = { INK, unit, sprite, coin, stars, port, fort, guns, palm, jungle, leaf, skullRock, fin, poster, works };
+globalThis.Art = { INK, unit, sprite, coin, stars, port, fort, guns, palm, wrecked, rubble, jungle, leaf, skullRock, fin, poster, works };
 }

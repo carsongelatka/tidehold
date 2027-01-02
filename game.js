@@ -17,7 +17,8 @@ store.stars = cleanStars(store.stars); store.voyage = cleanVoyage(store.voyage);
 // Battles begun on an older version pick up what has changed since: unit stats, jungle, healing, Cannons.
 // Every battle passes through here as it opens, whether it was saved, or handed back after the page updated mid-game.
 function modern(s) {
-  if (s.level >= 0) s.map = T.expand(T.LEVELS[s.level].map);
+  if (s.level >= 0) { const old = s.map; s.map = [...T.expand(T.LEVELS[s.level].map)].map((c, i) => old[i] === 'x' ? 'x' : c).join(''); } // ports that were destroyed stay destroyed
+  s.cracked ??= {}; if (s.flood) s.gales ??= s.lastGale ? [] : T.omens(Math.random, store.best).filter(r => r > s.round); // a run from before storms were rationed
   s.stats = s.flood ? [T.statsWith(s.perks[0]), T.deadStats(s.wave)] : s.perks.map(T.statsWith);
   s.units.forEach(u => { if (!u.moved) u.was ??= u.at; });
   s.fallen ??= ['', '']; s.since ??= {}; for (const i in s.own) s.since[i] ??= s.round;
@@ -80,7 +81,7 @@ function noise(sec, cut, vol, shape) {
 const SFX = {
   step: () => tone(330, 0, .06), hit: () => { tone(150, 0, .16, 'square', .09); tone(90, .03, .2, 'sawtooth', .07); }, die: () => { tone(220, 0, .14); tone(140, .1, .25); },
   take: () => { tone(523); tone(784, .1, .2); }, buy: () => { tone(660, 0, .08); tone(880, .07, .14); }, chest: () => { tone(988, 0, .12, 'sine'); tone(1319, .09, .25, 'sine'); },
-  tide: () => noise(1.2, 900, .16, x => Math.sin(Math.PI * x)), boom: () => noise(.6, 260, .5, x => (1 - x) ** 3), splash: () => noise(.5, 1600, .14, x => (1 - x) ** 2), cast: () => { tone(440, 0, .08, 'square', .05); tone(660, .06, .16, 'square', .05); },
+  tide: () => noise(1.2, 900, .16, x => Math.sin(Math.PI * x)), boom: () => noise(.6, 260, .5, x => (1 - x) ** 3), thunder: () => noise(1.8, 170, .55, x => (1 - x) ** 2 * (.6 + .4 * Math.sin(x * 34))), splash: () => noise(.5, 1600, .14, x => (1 - x) ** 2), cast: () => { tone(440, 0, .08, 'square', .05); tone(660, .06, .16, 'square', .05); },
   build: () => { tone(260, 0, .05, 'square', .08); tone(260, .12, .05, 'square', .08); tone(520, .24, .15); },
   wave: () => { tone(98, 0, .7, 'sawtooth', .06); tone(104, .1, .8, 'sawtooth', .05); tone(147, .35, .6, 'triangle', .08); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .35)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, i * .2, .4)),
@@ -90,7 +91,7 @@ addEventListener('pointerdown', () => { try { audio ??= new (window.AudioContext
 // ---- Drawing helpers ----
 const R = 30, PX = T.XY.map(([r, c]) => [26 + c * 52 + (r & 1 ? 26 : 0), 30 + r * 45]);
 const hex = (x, y, k = 1) => `M${x} ${y - R * k}l${26 * k} ${15 * k}v${30 * k}l${-26 * k} ${15 * k}l${-26 * k} ${-15 * k}v${-30 * k}z`;
-const LAND = 'gjhvK', LIFT = 5;
+const LAND = 'gjhvxK', LIFT = 5;
 function mini(map) {
   const cells = f => T.XY.map((_, i) => f(map[i]) ? hex(PX[i][0], PX[i][1], .97) : '').join('');
   const mark = (i, c) => `<circle cx="${PX[i][0]}" cy="${PX[i][1]}" r="17" fill="${c}"/>`, k = map.indexOf('K');
@@ -157,7 +158,7 @@ function crewList() {
   { no() {}, pick() { choosePerk(); return 'stay'; }, fresh() { ask('<h2>New voyage?</h2><p>You pick a new captain and start again from First Sands with no perks. Your stars stay.</p><div class="stack"><button class="main" data-do="yes">New voyage</button><button class="soft" data-do="no">Keep this one</button></div>', { yes() { chooseCaptain(); return 'stay'; }, no() {} }); return 'stay'; } });
 }
 function rules() {
-  ask(`<h2>How to play</h2><button class="soft" id="watch">▶ Watch the video (1:38)</button><p>Win by storming the enemy fort, or by filling your hold with ${T.GOAL} treasure chests. Each round, whoever holds more ports digs up one chest.</p>
+  ask(`<h2>How to play</h2><button class="soft" id="watch">▶ Watch the video (1:38)</button><p>Win by storming the enemy fort, or by filling your hold with ${T.GOAL} treasure chests. Each round, whoever holds more ports digs up one chest, or two if they hold every port still standing.</p>
     <h3>The tide</h3><p>Shoals are open water at high tide and dry sand at low tide. The chart at the top shows the next eight rounds. Anyone still on the sand when the sea returns drowns, except Crabs.</p>
     <h3>The storm</h3><p>A storm hits in round ${T.STORM} to force a finish. From then on, whoever holds more ports digs up 2 chests a round. If ports are tied, the bigger crew gets them. Nobody heals in the storm.</p>
     <h3>Difficulty</h3><p>Pick Easy, Medium or Hard on the title screen, any time. It applies to the next island you start. Stars and perks carry over between them.</p>
@@ -169,7 +170,8 @@ function rules() {
     <h3>Captains</h3>${Object.entries(T.CAPTAINS).map(([k, n]) => `<p><b>${n}, ${T.SPECIALS[k].name}.</b> ${T.SPECIALS[k].text}</p>`).join('')}
     <h3>Buildings</h3><p>From the second island on, tap a port you own to build there. If someone is standing on it, tap them and press <b>Port</b>. If rivals take the port, the building burns and they loot 3 gold.</p>${Object.values(T.BUILDS).map(b => `<p><b>${b.name}, ${b.cost} gold.</b> ${b.text}</p>`).join('')}
     <p><b>Armor Up, ${T.ARMOR.cost} gold.</b> Tap your fort, or press <b>Fort</b> when someone is standing in it, to arm it with cannons for the rest of the battle. They do ${T.ARMOR.hit} damage to every enemy they can see within ${T.ARMOR.reach} tiles each round. Like a Battery, they can’t see anyone hidden in the jungle.</p>
-    <h3>Outlast the Flood</h3><p>Hold your fort in the middle of a sinking island for as many waves as you can. There are no chests, tides or storm. A new wave wades ashore every ${T.FLOOD.every} rounds, and every fifth one brings a Dread Captain and makes all the dead stronger. Crew they kill rise again on their side, unless they fall inside the fort. Every ${T.FLOOD.gap} rounds the sea takes more shore, marked the round before, until only the fort and the tiles around it are left. Each of the undead you beat pays 1 gold, a Bosun 3 and a Dread Captain 8.</p>${Object.entries(T.UNDEAD).map(([t, u]) => `<div class="unitrow">${A.sprite(t, 1)}<div><b>${u.name}.</b> Health ${u.hp}, attack ${u.atk}, moves ${u.mv}. ${u.note}</div></div>`).join('')}
+    <h3>Cannons and ports</h3><p>A direct hit from a Cannon knocks out a port, whether it’s empty or a rival is standing there. A blast beside it does nothing to it. Nobody owns a knocked-out port, and anything built on it is gone. Move someone in to repair and claim it. Anyone already standing there takes it back at the end of their turn.</p><p>A direct hit <b>destroys</b> a port that nobody owns, whether it was knocked out or never claimed. It’s gone for the rest of the battle.</p>
+    <h3>Outlast the Flood</h3><p>Hold your fort in the middle of a sinking island for as many waves as you can. There are no chests or tides. A new wave wades ashore every ${T.FLOOD.every} rounds, and every fifth one brings a Dread Captain and makes all the dead stronger. Crew they kill rise again on their side, unless they fall inside the fort. Every ${T.FLOOD.gap} rounds the sea takes more shore, marked the round before, until only the fort and the tiles around it are left. Each of the undead you beat pays 1 gold, a Bosun 3 and a Dread Captain 8.</p><p><b>Storms</b> are down to luck. About half of all runs get one, some get two or three, and a few get none. Dark clouds show what’s coming, and it hits after the undead have moved.</p><p><b>Lightning</b> does ${T.GALE.bolt} damage to anyone on the yellow tiles, the undead too, and knocks out any port there. It destroys one that was already knocked out.</p><p><b>A rogue wave</b> does ${T.GALE.wave} damage to your crew on tiles beside the sea, except Crabs, and throws extra undead ashore.</p><p><b>Rain</b> soaks the gunpowder. Musketeers, Cannons, Batteries and fort cannons can’t fire for the next round.</p>${Object.entries(T.UNDEAD).map(([t, u]) => `<div class="unitrow">${A.sprite(t, 1)}<div><b>${u.name}.</b> Health ${u.hp}, attack ${u.atk}, moves ${u.mv}. ${u.note}</div></div>`).join('')}
     <div class="stack"><button class="main" data-do="ok">Got it</button></div>`, { ok() {} });
 }
 let skir = { skill: 1, tide: 'HHLLL', maps: [], n: 0, cap: 'broadside' }; // maps: every one seen since the page opened, and n is the one showing
@@ -189,16 +191,16 @@ let floodCap = null;
 function floodStart() {
   floodCap ??= store.voyage?.captain || 'broadside';
   ask(`<h2>Outlast the Flood</h2><div class="horde">${['Z', 'B', 'D', 'Q', 'Z'].map(t => A.sprite(t, 1)).join('')}</div><p>The drowned are walking out of the sea. Hold your fort for as many waves as you can while the island sinks around you.</p>
-    <ul><li>A new wave comes every 2 rounds, from every side. If any of them gets into your fort, it’s over.</li><li>Crew they kill rise again on their side.</li><li>Every 3 rounds the sea takes more of the shore. Get off the marked tiles in time.</li><li>Each one you beat pays gold.</li></ul>
+    <ul><li>A new wave comes every 2 rounds, from every side. If any of them gets into your fort, it’s over.</li><li>Crew they kill rise again on their side.</li><li>Every 3 rounds the sea takes more of the shore. Get off the marked tiles in time.</li><li>A storm may blow in, or even a few. Dark clouds give you one round’s warning.</li><li>Each one you beat pays gold.</li></ul>
     <h3>Captain</h3><div class="pick">${Object.entries(T.CAPTAINS).map(([k, n]) => `<button data-do="cap" data-v="${k}" aria-pressed="${floodCap === k}">${n.split(' ')[1]}</button>`).join('')}</div><p><b>${powerName(floodCap, true)}:</b> ${power(floodCap, true)}</p>${store.best ? `<p><b>Your best: ${many(store.best, 'wave')}.</b></p>` : ''}${store.save ? `<p>This replaces your battle on ${store.save.name}.</p>` : ''}
-    <div class="stack"><button class="main" data-do="go">Defend the fort</button><button class="soft" data-do="no">Not yet</button></div>`, { cap(b) { floodCap = b.dataset.v; const y = box.scrollTop; floodStart(); box.scrollTop = y; box.querySelector('[data-do=cap][aria-pressed=true]').focus({ preventScroll: true }); return 'stay'; }, go() { battle(T.newFlood(floodCap)); }, no() {} });
+    <div class="stack"><button class="main" data-do="go">Defend the fort</button><button class="soft" data-do="no">Not yet</button></div>`, { cap(b) { floodCap = b.dataset.v; const y = box.scrollTop; floodStart(); box.scrollTop = y; box.querySelector('[data-do=cap][aria-pressed=true]').focus({ preventScroll: true }); return 'stay'; }, go() { battle(T.newFlood(floodCap, Math.random, store.best)); }, no() {} });
 }
 // What a special does. Captain Selka's works differently when there is no tide to turn.
 const power = (k, flood = s?.flood) => flood && k === 'tide' ? 'Holds the water back, so the next stretch of shore sinks a round later.' : T.SPECIALS[k].text;
 const powerName = (k, flood = s?.flood) => flood && k === 'tide' ? 'Hold the sea' : T.SPECIALS[k]?.name;
 $('back').onclick = () => ask(`<h2>Paused</h2><p>${s.name}${s.mode ? ` on ${T.MODES[s.mode][0]}` : ''}, round ${s.round}. Your battle is saved after every move.</p><div class="stack"><button class="main" data-do="go">Keep playing</button><button class="soft" data-do="how">How to play</button><button class="soft" data-do="snd">Sound: ${store.sound ? 'on' : 'off'}</button><button class="soft" data-do="again">${s.flood ? 'Start over' : 'Start this map over'}</button><button class="soft" data-do="quit">Back to the islands</button></div>`,
   { go() {}, how() { rules(); return 'stay'; }, snd(b) { store.sound = !store.sound; keep(); b.textContent = `Sound: ${store.sound ? 'on' : 'off'}`; return 'stay'; }, again: () => restart(), quit: () => home() });
-const restart = () => battle(s.flood ? T.newFlood(s.captain[0]) : s.level >= 0 && store.voyage ? levelGame(s.level) : T.newGame({ name: s.name, map: s.map, tide: s.tide, units: s.allowed, build: s.build, skill: s.skill, bonus: s.startBonus, gold: s.startGold, par: s.par, captain: s.captain, names: s.names, perks: s.perks }));
+const restart = () => battle(s.flood ? T.newFlood(s.captain[0], Math.random, store.best) : s.level >= 0 && store.voyage ? levelGame(s.level) : T.newGame({ name: s.name, map: s.map, tide: s.tide, units: s.allowed, build: s.build, skill: s.skill, bonus: s.startBonus, gold: s.startGold, par: s.par, captain: s.captain, names: s.names, perks: s.perks }));
 
 // ---- Board ----
 const board = $('board'), els = new Map();
@@ -214,9 +216,9 @@ function buildBoard() {
     <path d="${land.map(i => { const [x, y] = P(i); return `M${x - 26} ${y + 10}l26 15 26-15v9l-26 15-26-15z`; }).join('')}" fill="#94602f"/>
     ${land.map(i => { const [x, y0] = P(i), y = y0 - LIFT; return `<path d="${hex(x, y, 1.005)}" fill="${m[i] === 'h' ? '#8aa85c' : m[i] === 'j' ? '#3f9447' : i % 3 ? '#84c95a' : '#79bf50'}"/>` + (m[i] === 'h' ? A.skullRock(x, y) : m[i] === 'j' ? A.jungle(x, y) : m[i] === 'g' && i % 4 === 1 ? A.palm(x + 14, y - 4, .72) : ''); }).join('')}
     <path d="${land.map(i => hex(P(i)[0], P(i)[1] - LIFT, .97)).join('')}" fill="none" stroke="#28150c" stroke-opacity=".15" stroke-width="1.500"/>
-    ${land.filter(i => m[i] === 'v').map(i => { const d = hex(PX[i][0], PX[i][1] - LIFT, .93); return `<g data-edge="${i}" class="none"><path d="${d}"/><path class="edge" d="${d}"/></g>`; }).join('')}
+    ${land.filter(i => 'vx'.includes(m[i])).map(i => { const d = hex(PX[i][0], PX[i][1] - LIFT, .93); return `<g data-edge="${i}" class="none"><path d="${d}"/><path class="edge" d="${d}"/></g>`; }).join('')}
     <g id="marks"></g>
-    ${land.map(i => { const [x, y] = P(i); return m[i] === 'v' ? `<g data-own="${i}" class="none"></g>` : m[i] === 'K' ? `<g class="${i === s.keep[0] ? 'me' : 'foe'}" transform="translate(${x} ${y - 10})">${A.fort}<g data-fort="${i === s.keep[0] ? 0 : 1}"></g></g>` : ''; }).join('')}
+    ${land.map(i => { const [x, y] = P(i); return 'vx'.includes(m[i]) ? `<g data-own="${i}" class="none"></g>` : m[i] === 'K' ? `<g class="${i === s.keep[0] ? 'me' : 'foe'}" transform="translate(${x} ${y - 10})">${A.fort}<g data-fort="${i === s.keep[0] ? 0 : 1}"></g></g>` : ''; }).join('')}
     <g id="army"></g><g id="over"></g><g id="fx" pointer-events="none"></g>
     ${any.map(i => `<path class="hit" data-i="${i}" d="${hex(...P(i))}"/>`).join('')}`;
   els.clear();
@@ -252,10 +254,10 @@ const hireNote = i => s.own[i] === undefined ? '' : s.flood && s.own[i] ? 'The u
 function syncPorts() {
   for (const g of board.querySelectorAll('[data-fort]')) { const on = s.armor[g.dataset.fort]; if (!!g.firstChild !== on) g.innerHTML = on ? A.guns : ''; }
   // The outline is white until someone claims the port, then takes their color.
-  for (const g of board.querySelectorAll('[data-edge]')) g.setAttribute('class', ['me', 'foe'][s.own[g.dataset.edge]] || 'none');
+  for (const g of board.querySelectorAll('[data-edge]')) g.setAttribute('class', s.map[g.dataset.edge] === 'x' ? 'ruin' : ['me', 'foe'][s.own[g.dataset.edge]] || 'none');
   for (const g of board.querySelectorAll('[data-own]')) {
-    const i = g.dataset.own, b = (s.built[i] || '') + (hires(+i) ? '+' : ''); g.setAttribute('class', ['me', 'foe'][s.own[i]] || 'none');
-    if (g.dataset.b !== b) { g.dataset.b = b; g.innerHTML = A.port(PX[i][0], PX[i][1], s.built[i] || '') + (hires(+i) ? flag(...PX[i]) : ''); }
+    const i = g.dataset.own, gone = s.map[i] === 'x', out = s.cracked[i], b = gone ? 'x' : out ? '!' : (s.built[i] || '') + (hires(+i) ? '+' : ''); g.setAttribute('class', ['me', 'foe'][s.own[i]] || 'none');
+    if (g.dataset.b !== b) { g.dataset.b = b; g.innerHTML = gone ? A.rubble(...PX[i]) : out ? A.wrecked(...PX[i]) : A.port(PX[i][0], PX[i][1], s.built[i] || '') + (hires(+i) ? flag(...PX[i]) : ''); }
   }
 }
 const my = () => T.view(s, 0);
@@ -288,12 +290,12 @@ function render() {
   if (!s) return;
   const storm = T.stormy(s), low = T.isLow(s), mine = !busy && s.side === 0 && s.won === null;
   board.classList.toggle('low', low); syncPorts(); syncUnits();
-  $('title').textContent = s.name; $('round').textContent = s.flood ? `Round ${s.round}` : `Round ${s.round}${storm ? ', storm' : s.round >= T.STORM - 3 ? `, storm in ${T.STORM - s.round}` : ''}`; $('sea').classList.toggle('storm', storm);
+  $('title').textContent = s.name; $('round').textContent = s.flood ? `Round ${s.round}` : `Round ${s.round}${storm ? ', storm' : s.round >= T.STORM - 3 ? `, storm in ${T.STORM - s.round}` : ''}`; $('sea').classList.toggle('storm', storm || T.isWet(s)); $('sea').classList.toggle('brew', !!s.gale);
   $('gold').innerHTML = `${A.coin()}${s.gold[0]}<small>+${T.income(s, 0)}</small>`; $('gold').setAttribute('aria-label', `${s.gold[0]} gold, ${T.income(s, 0)} more each round`);
   $('race').classList.toggle('tally', !!s.flood);
   const lead = T.ahead(s); if (s.flood) tally(); else {
   $('mine').textContent = `You, ${many(T.ports(s, 0), 'port')}`; $('theirs').textContent = `${s.names[1]}, ${many(T.ports(s, 1), 'port')}`;
-  document.querySelectorAll('.loot').forEach((p, k) => { p.innerHTML = Array.from({ length: T.GOAL }, (_, i) => `<i class="${i < s.loot[k] ? 'on' : i >= s.loot[k] && i < s.loot[k] + (storm ? 2 : 1) && lead === k ? 'soon' : ''}"></i>`).join('') + `<b>${s.loot[k]}/${T.GOAL}</b>`; p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${s.loot[k]} of ${T.GOAL} chests`); });
+  document.querySelectorAll('.loot').forEach((p, k) => { p.innerHTML = Array.from({ length: T.GOAL }, (_, i) => `<i class="${i < s.loot[k] ? 'on' : i >= s.loot[k] && i < s.loot[k] + T.digs(s) && lead === k ? 'soon' : ''}"></i>`).join('') + `<b>${s.loot[k]}/${T.GOAL}</b>`; p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${s.loot[k]} of ${T.GOAL} chests`); });
   tideChart(low);
   }
 
@@ -305,6 +307,12 @@ function render() {
   if (T.floodsAfter(s)) under += `<path class="warn" d="${[...s.map].map((c, i) => c === '.' ? hex(...PX[i], .82) : '').join('')}" fill="none" stroke="#0d6a77" stroke-width="3.500" stroke-dasharray="7 5"/>`;
   // Shore the sea is about to take: outlined a round ahead, filled in on its last round.
   for (let i = 0; i < T.N; i++) if (T.sinksSoon(s, i)) under += `<path class="${s.round >= s.sinkAt ? 'warn' : ''}" d="${hex(...at(i), .86)}" fill="${s.round >= s.sinkAt ? '#0d6a77a6' : 'none'}" stroke="${s.round >= s.sinkAt ? '#fff' : '#0b4f5c'}" stroke-width="4" stroke-dasharray="7 5"/>`;
+  // Where a coming storm will hit, and what it will do to whoever is there.
+  if (s.gale) for (let i = 0; i < T.N; i++) {
+    const bolt = s.gale.tiles.includes(i);
+    if (bolt || s.gale.kind === 'wave' && T.bySea(s, i)) under += `<path class="gale" d="${hex(...at(i), .88)}" fill="${bolt ? '#ffe14dd9' : '#1f929b8c'}" stroke="${bolt ? '#fff7b8' : '#e8fbff'}" stroke-width="4" stroke-dasharray="${bolt ? '' : '3 6'}" stroke-linecap="round"/>`;
+    if (bolt) { const [x, y] = at(i); over += `<g class="gale" transform="translate(${x} ${y - (T.at(s, i) || s.map[i] === 'v' ? 27 : 2)})">${BOLT}</g>`; }
+  }
   const u = sel && T.byId(s, sel), foe = peek && T.byId(s, peek);
   if (u) {
     under += `<path d="${hex(...at(u.at), .92)}" fill="#ffffff66" stroke="${casting ? '#ffc93c' : '#fff'}" stroke-width="4"/>`;
@@ -313,6 +321,8 @@ function render() {
       for (const i of T.aims(my(), u)) if (i !== u.at) { if (k === 'R') { under += `<path d="${hex(...at(i), .9)}" fill="#ffc93c70"/>`; over += dot(i, '#ffc93c'); } else over += ring(i, '#e09a10', shot === i); }
       // Everyone else a blast or broadside would catch, marked with what they'd lose.
       if (shot !== null) for (const h of T.preview(my(), u, shot).hurt) { const w = T.byId(s, h.id), [x, y] = PX[w.at]; if (w.at !== shot) over += `<g class="ground" transform="translate(${x - 11} ${y + 19})"><rect x="-15" y="-10" width="30" height="20" rx="10" fill="${w.side ? '#c5301f' : '#ff8a1f'}" stroke="#fff" stroke-width="2"/><text y="5" font-size="14" fill="${w.side ? '#fff' : '#28150c'}">−${h.n}</text></g>`; }
+      // Ports the blast would knock out, or finish off.
+      if (shot !== null) for (const q of T.preview(my(), u, shot).ports || []) { const [x, y] = PX[q.i], own = q.side === 0; over += `<g class="ground" transform="translate(${x} ${y - 33})"><rect x="-23" y="-10" width="46" height="20" rx="10" fill="${own ? '#ff8a1f' : q.gone ? '#28150c' : '#c5301f'}" stroke="#fff" stroke-width="2"/><text y="4.500" font-size="12.500" fill="${own ? '#28150c' : '#fff'}">${q.gone ? 'Gone' : 'Out'}</text></g>`; }
       if (shot !== null && k === 'S') { const to = T.BEYOND[u.at][shot], [ax, ay] = PX[u.at], [bx, by] = PX[shot], x = bx + (bx - ax) * .95, y = by + (by - ay) * .95, turn = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; if (to !== undefined) over += `<g transform="translate(${x} ${y})rotate(${turn})"><path d="M-14-6H0v-8L15 0 0 14V6H-14z" fill="#ffc93c" stroke="#28150c" stroke-width="2.500"/></g>`; }
     } else if (mine) {
       if (T.special(s, u) === 'N') for (const i of T.aims(my(), u)) over += ring(i, '#e09a10');
@@ -327,7 +337,8 @@ function render() {
   else if (tile !== null && gunsOn(tile)) under += `<path d="${[...s.map].map((c, j) => c !== '~' && T.DIST[tile][j] <= 2 ? hex(...at(j), .92) : '').join('')}" fill="#ff3524" fill-opacity=".5" stroke="#d3200f" stroke-width="3"/><path d="${hex(...at(tile), .92)}" fill="none" stroke="#fff" stroke-width="4"/>`;
   else if (tile !== null) under += `<path d="${hex(...at(tile), .92)}" fill="#ffffff55" stroke="#fff" stroke-width="4"/>`;
   for (const v of my().units) {
-    const [x, y] = PX[v.at];
+    const [x, y] = PX[v.at], hit = mine && shot === null && T.galeHits(s, v);
+    if (hit) over += `<g class="ground" transform="translate(${x - 11} ${y + 19})"><rect x="-15" y="-10" width="30" height="20" rx="10" fill="${v.side ? '#c5301f' : '#ff8a1f'}" stroke="#fff" stroke-width="2"/><text y="5" font-size="14" fill="${v.side ? '#fff' : '#28150c'}">−${Math.min(hit, v.hp)}</text></g>`;
     if (atRisk(v)) over += `<g class="warn"><circle cx="${x - 17}" cy="${y - 14}" r="9" fill="#fff"/><path d="M${x - 17} ${y - 21}q6 7 6 10a6 6 0 0 1-12 0q0-3 6-10z" fill="#0d6a77"/></g>`;
     else if (v.held) over += `<g${rests(v.at, v.side) ? ' transform="translate(13 31)"' : ''}><circle cx="${x - 17}" cy="${y - 14}" r="9" fill="#fff"/><path d="M${x - 21} ${y - 14}h8v6h-8zM${x - 20} ${y - 14}v-2a3 3 0 0 1 6 0v2" fill="#c5301f" stroke="#c5301f" stroke-width="1.500" fill-rule="evenodd"/></g>`;
   }
@@ -344,6 +355,8 @@ function render() {
   $('next').disabled = !mine || spent; $('spent').hidden = !spent;
   $('hire').classList.toggle('glow', mine && [...s.allowed].some(t => !noHire(t)));
 }
+const BOLT = '<path d="M4-14L-9 2h7l-4 12L9-3H2z" fill="#ffe14d" stroke="#28150c" stroke-width="2.500" stroke-linejoin="round"/>';
+const GALES = { bolt: ['Lightning', 'Lightning coming.'], wave: ['The rogue wave', 'Rogue wave coming.'], wet: ['Rain', 'Rain coming.'] };
 // Outlast the Flood has no tide or chests. The top shows the wave, and when the next one and the next flood come.
 function tally() {
   const n = s.units.filter(u => u.side).length + s.owing.length, [a, b] = document.querySelectorAll('.loot'), next = T.FLOOD.every - (s.round - 1) % T.FLOOD.every, left = s.sink.length ? s.sinkAt - s.round : -1;
@@ -354,7 +367,7 @@ function tally() {
   let y = 27 - 4 * (6 - s.sink.length), d = `M0 34V${y}`, bars = '';
   for (let k = 0, sunk = 0; k < 8; k++) { if (k && (s.round + k - 1) % T.FLOOD.every === 0) bars += `<rect x="${k * 20 - 2}" width="4" height="34" fill="#9dff8a"/>`; if (left >= 0 && k >= left && (k - left) % T.FLOOD.gap === 0 && sunk < s.sink.length) { sunk++; d += `H${k * 20 + 16}`; y -= 4; d += `L${k * 20 + 24} ${y}`; } }
   document.querySelector('#tide svg').innerHTML = `<rect width="160" height="34" fill="#7cc255"/><path d="${d}H160V34z" fill="#11808c"/>${bars}`;
-  $('say').textContent = `Wave ${s.wave + 1} ${next === 1 ? 'next round' : `in ${next} rounds`}. ${left < 0 ? 'The sea has stopped rising.' : left === 0 ? 'Marked shore sinks now.' : `Shore sinks ${left === 1 ? 'next round' : `in ${left} rounds`}.`}`;
+  $('say').textContent = `Wave ${s.wave + 1} ${next === 1 ? 'next round' : `in ${next} rounds`}. ${s.gale ? GALES[s.gale.kind][1] : T.isWet(s) ? 'Guns can’t fire.' : left < 0 ? 'The sea has stopped rising.' : left === 0 ? 'Marked shore sinks now.' : `Shore sinks ${left === 1 ? 'next round' : `in ${left} rounds`}.`}`;
 }
 function tideChart(low) {
   const lv = Array.from({ length: 9 }, (_, k) => T.isLow(s, s.round + k) ? 27 : 7);
@@ -371,6 +384,13 @@ function hint() {
     const close = s.units.some(v => v.side && T.DIST[v.at][s.keep[0]] <= 2);
     if (s.round === 1) return ready.length ? 'Claim ports now for gold, then pull back. The undead come from every side.' : 'Press Hire to add crew, then end your turn.';
     if (!T.at(s, s.keep[0]) && close) return 'Your fort is empty and the undead are close. Put someone in it.';
+    if (s.gale) {
+      const n = mine.filter(u => T.galeHits(s, u)).length, k = s.gale.kind;
+      if (k === 'bolt') return `Lightning will hit the yellow tiles. ${n ? `Move the ${n === 1 ? 'unit with an orange number' : `${n} units with orange numbers`}.` : 'Lure the undead onto them.'}`;
+      if (k === 'wave') return 'A rogue wave will bring undead and hurt crew beside the sea, except Crabs.';
+      return 'Next round, no guns can fire: Musketeers, Cannons, Batteries or the fort.';
+    }
+    if (T.isWet(s)) return 'The gunpowder is wet. Musketeers and cannons can’t fire this round.';
     if (T.canArmor(s, 0) && mine.length >= 4) return 'You can Armor Up. Tap your fort to arm it with cannons.';
     if (s.round === 2) return 'Crew the undead kill rise on their side, so pull back anyone badly hurt.';
     if (ready.length) return `${many(ready.length, 'unit')} ready to act. Each of the undead you beat pays gold.`;
@@ -382,6 +402,8 @@ function hint() {
     return `${lead === null ? 'Storm: ports and crew are tied, so nobody gets chests.' : `Storm: ${lead ? 'your rival gets' : 'you get'} 2 chests this round${tied ? ' for the bigger crew' : ''}.`}${n ? ` ${many(n, 'rival')} hiding.` : ''}`;
   }
   if (s.round === T.STORM - 1) return 'A storm hits next round: 2 chests a round, the bigger crew wins port ties, and nobody heals.';
+  if (T.holdsAll(s, 0)) return 'You hold every port. Keep them all until the round ends and you dig up 2 chests instead of 1.';
+  if (T.holdsAll(s, 1)) return 'Your rival holds every port and digs up 2 chests a round. Take one back to slow them down.';
   if (first && s.round === 1 && mine.every(u => !u.moved)) return 'Tap a unit with a white ring, then tap a dot to move there.';
   if (first && s.round === 1 && ready.length) return 'Good. Ports pay gold and win chests, so claim them first.';
   if (first && s.round === 1) return 'Press Hire to add crew if you have the gold, then end your turn.';
@@ -396,9 +418,15 @@ function hint() {
   if (mine.length >= T.CAP) return `Your crew is full at ${T.CAP}.`;
   return `${many(ready.length, 'unit')} ready to act. ${my().unseen ? `${many(my().unseen[0], 'rival')} hiding in the jungle.` : 'A gold diamond means that unit can use its special now.'}`;
 }
-const GROUND = { '~': ['Deep water', 'Nobody can cross it, but Musketeers shoot over it and Parrots fly.'], '.': ['Shoal', 'Dry at low tide, flooded at high tide. Units here take 1 extra damage.'], g: ['Open Ground', 'No cover and nowhere to hide.'], j: ['Jungle', 'Hides whoever is in it from the other side until they move out. Stepping right next to them reveals them. Parrots can’t land here.'], h: ['Skull rocks', 'Block 2 damage. Musketeers up here shoot 3 tiles.'], v: ['Port', 'Pays 2 gold a round. Blocks 1 damage. Crew who stay here a full round heal 4 unless they’re hit.'], K: ['Fort', 'Blocks 2 damage. Its own crew heal 4 each round they stay, unless they’re hit. Lose it and the battle is over.'] };
+const GROUND = { '~': ['Deep water', 'Nobody can cross it, but Musketeers shoot over it and Parrots fly.'], '.': ['Shoal', 'Dry at low tide, flooded at high tide. Units here take 1 extra damage.'], g: ['Open Ground', 'No cover and nowhere to hide.'], j: ['Jungle', 'Hides whoever is in it from the other side until they move out. Stepping right next to them reveals them. Parrots can’t land here.'], h: ['Skull rocks', 'Block 2 damage. Musketeers up here shoot 3 tiles.'], x: ['Destroyed port', 'Nothing left to claim. It’s out of the game for the rest of this battle: no gold, cover or healing.'], v: ['Port', 'Pays 2 gold a round. Blocks 1 damage. Crew who stay here a full round heal 4 unless they’re hit.'], K: ['Fort', 'Blocks 2 damage. Its own crew heal 4 each round they stay, unless they’re hit. Lose it and the battle is over.'] };
 const BRIEF = { F: '2 rounds, once', M: '+2 gold a round', T: 'Hire here now' };
-// A Cannon's blast also hits everyone beside the target, so name any of your own crew in the way.
+// What a direct hit from a Cannon does to the port it lands on.
+function portsText(ports) {
+  return ports.map(({ i, side, gone }) => {
+    const b = s.built[i], what = `<strong>${side ? s.flood ? 'the undead’s' : 'the enemy' : s.cracked[i] ? 'the damaged' : 'the unclaimed'} port</strong>${b ? `<span class="extra"> and its ${T.BUILDS[b].name}</span>` : ''}`;
+    return gone ? `Destroys ${what} for good.` : `Knocks out ${what}.<span class="extra"> ${T.at(s, i) ? 'The rival standing there takes it back after their turn.' : 'Nobody owns it until someone claims it again. A second hit before then destroys it for good.'}</span>`;
+  }).join('');
+}
 // Everyone else a blast or Broadside catches, each with their own bars. Your own crew come first, so they're never missed.
 function caught(p, i) {
   const near = p.hurt.map(h => [h, T.byId(s, h.id)]).filter(([, w]) => w.at !== i).sort((a, b) => a[1].side - b[1].side);
@@ -412,7 +440,7 @@ function specialText(u) {
   if (k === 'tide') return `Next round will be <strong>${T.isLow(s, s.round + 1) ? 'high' : 'low'} tide</strong> instead of ${T.isLow(s, s.round + 1) ? 'low' : 'high'}.`;
   if (k === 'rally') return `The ${name} gets a <strong>whole new turn</strong>.`;
   if (p.sea) return s.flood ? 'The current <strong>sweeps it away</strong>.' : 'It goes into the sea and <strong>drowns</strong>.';
-  if (p.raze) return `The enemy ${s.built[shot] ? `port and its ${T.BUILDS[s.built[shot]].name}` : 'port'} will be <strong>destroyed</strong>.<span class="extra"> ${s.flood ? 'The undead lose' : 'Your rival loses'} it until someone claims it again.</span>`;
+  if (p.ports?.length) return portsText(p.ports);
   const rest = p.hurt.length - 1, dead = p.hurt[0].kills;
   if (k === 'S') return dead ? '' : p.stuck ? 'Its way is blocked, so it’s crushed instead.' : 'It’s pushed back a tile.';
   if (k === 'C') return dead ? '' : 'It can’t move next turn.';
@@ -470,7 +498,8 @@ function panel(mine, u, foe) {
     const fight = un.side ? s.units.some(m => !m.side && targets(m)[un.id]) : Object.keys(targets(un)).length > 0;
     const wait = un.cd ? `${k === 'N' ? 'Reloads' : `${pow} recharges`} in ${many(un.cd, 'round')}.` : '';
     const lurks = !un.side && T.hidden(s, un), port = 'vK'.includes(s.map[un.at]), fort = s.map[un.at] === 'K', arm = fort && un.at === s.keep[0] && s.build && !s.armor[0];
-    const more = un.ran && !un.side ? 'Moved 2 tiles, so it can’t shoot this turn.' : lurks ? `<span class="alert hid">Hidden until it moves out or a rival steps next to it.</span> ${wait}` : c && fight ? `<span class="alert ${c > 0 ? 'safe' : ''}">Every hit the unit takes does ${says(c)} while it stays on that tile.</span> ${un.side ? '' : wait}` : un.side ? un.t === 'N' ? `It can hit anyone it sees, anywhere on the map. ${un.cd ? `Reloads in ${many(un.cd, 'round')}.` : 'It’s loaded.'}` : un.t in T.UNDEAD ? `${d.note} Red tiles are where it can strike.` : `Red tiles are where it can strike. ${wait || `${pow} is ready.`}` : wait || (un.done ? 'Has acted this round.' : usable && k === 'N' ? 'Loaded. Tap any gold target on the map to aim at it.' : k === 'N' && un.moved ? 'Can’t fire in a round when it has moved.' : T.UNITS[un.t].note);
+    const zap = T.galeHits(s, un), damp = !un.side && T.isWet(s) && 'AN'.includes(un.t);
+    const more = zap ? `<span class="alert">${GALES[s.gale.kind][0]} hits here after the undead move, for ${zap} damage.</span>${un.side ? '' : s.gale.kind === 'bolt' ? ' Move off the yellow tile.' : ' Move away from the sea.'}` : damp ? 'Its gunpowder is wet, so it can’t fire this round.' : !un.side && s.cracked[un.at] ? `This port was knocked out, so it isn’t yours. End this turn here to take it back.` : un.ran && !un.side ? 'Moved 2 tiles, so it can’t shoot this turn.' : lurks ? `<span class="alert hid">Hidden until it moves out or a rival steps next to it.</span> ${wait}` : c && fight ? `<span class="alert ${c > 0 ? 'safe' : ''}">Every hit the unit takes does ${says(c)} while it stays on that tile.</span> ${un.side ? '' : wait}` : un.side ? un.t === 'N' ? `It can hit anyone it sees, anywhere on the map. ${un.cd ? `Reloads in ${many(un.cd, 'round')}.` : 'It’s loaded.'}` : un.t in T.UNDEAD ? `${d.note} Red tiles are where it can strike.` : `Red tiles are where it can strike. ${wait || `${pow} is ready.`}` : wait || (un.done ? 'Has acted this round.' : usable && k === 'N' ? 'Loaded. Tap any gold target on the map to aim at it.' : k === 'N' && un.moved ? 'Can’t fire in a round when it has moved.' : T.UNITS[un.t].note);
     p.innerHTML = `<div class="info">${A.sprite(un.t, un.side, s.captain[un.side])}<div><h3>${name}${lurks ? `<svg class="chip" viewBox="-14 -14 28 28" aria-hidden="true">${A.leaf}</svg>` : chip(c)}${un.held ? '<small>Held, can’t move</small>' : mends(un)}</h3>${healthBar(un.hp, d.hp)}${bar('Attack', d.atk, TOP, '#ff9a4a', d.atk, d.atk)}<p>${more}</p></div>${usable || port ? `<div class="acts">${usable ? `<button class="gild" id="spec">${pow}<small>Ready</small></button>` : ''}${port ? `<button class="soft" id="port">${fort ? 'Fort' : 'Port'}<small>${arm ? 'Armor Up' : s.build && s.own[un.at] === 0 && !s.built[un.at] ? 'Build' : 'Info'}</small></button>` : ''}</div>` : ''}</div>`;
     if (port) $('port').onclick = () => { const i = un.at; if ($('game').classList.contains('slim')) setSlim(false); clear(); tile = i; render(); };
     if ($('spec')) $('spec').onclick = () => { casting = true; aim = null; shot = k === 'tide' ? u.at : null; render(); }; return;
@@ -485,8 +514,9 @@ function panel(mine, u, foe) {
       return;
     }
     if (s.map[tile] === 'v' && s.own[tile] === 0 && s.build && !b) { p.innerHTML = `<p id="hint">Your port pays 2 gold a round. ${hireNote(tile)} What will you build?</p><div class="cards build">${Object.entries(T.BUILDS).filter(([k]) => k !== 'T' || !hires(tile)).map(([k, d]) => `<button data-b="${k}" ${T.canBuild(s, 0, tile, k) ? '' : 'disabled'}><b>${d.name} ${A.coin(13)}${T.buildCost(s, 0, k)}</b><small>${k === 'F' && s.spent[0] ? 'Already used' : BRIEF[k]}</small></button>`).join('')}</div>`; return; }
-    const [n, t] = b ? [`${s.own[tile] ? 'Enemy ' : 'Your '}${T.BUILDS[b].name.toLowerCase()}`, `${b === 'F' ? `Blocks 3 damage. Shoots one enemy on the red tiles for ${T.BATTERY.hit}. ${many(s.fuse[tile], 'round')} left.` : T.BUILDS[b].text}${s.own[tile] ? ' Take the port to burn it and loot 3 gold.' : ''}`] : (s.flood && s.map[tile] === '.' ? ['Shallows', 'The undead wade through here. Of your crew, only Crabs can follow.'] : s.flood && T.sinksSoon(s, tile) ? [GROUND[s.map[tile]][0], `Sinks ${s.round >= s.sinkAt ? 'after this round' : 'next round'}. ${GROUND[s.map[tile]][1]}`] : GROUND[s.map[tile]]).map(x => T.stormy(s) ? x.replace(/ [^.]*heal 4[^.]*\./, '') : x);
-    p.innerHTML = `<div><h3 style="font-size:20px">${n}</h3><p>${t}${s.map[tile] === 'v' && b !== 'T' ? ` ${hireNote(tile)}` : ''}</p></div>`; return;
+    const zapped = s.gale?.tiles.includes(tile) ? `<strong>Lightning strikes here after the undead move.</strong> ` : '';
+    const [n, t] = b ? [`${s.own[tile] ? 'Enemy ' : 'Your '}${T.BUILDS[b].name.toLowerCase()}`, `${b === 'F' ? `Blocks 3 damage. Shoots one enemy on the red tiles for ${T.BATTERY.hit}. ${many(s.fuse[tile], 'round')} left.` : T.BUILDS[b].text}${s.own[tile] ? ' Take the port to burn it and loot 3 gold.' : ''}`] : s.cracked[tile] ? ['Damaged port', `${T.at(s, tile)?.side ? `Nobody owns it. The rival standing here takes it back after their next turn.` : 'Nobody owns it. Move someone in to repair and claim it.'} If a Cannon hits it again first, it’s destroyed for good.`] : (s.flood && s.map[tile] === '.' ? ['Shallows', 'The undead wade through here. Of your crew, only Crabs can follow.'] : s.flood && T.sinksSoon(s, tile) ? [GROUND[s.map[tile]][0], `Sinks ${s.round >= s.sinkAt ? 'after this round' : 'next round'}. ${GROUND[s.map[tile]][1]}`] : GROUND[s.map[tile]]).map(x => T.stormy(s) ? x.replace(/ [^.]*heal 4[^.]*\./, '') : x);
+    p.innerHTML = `<div><h3 style="font-size:20px">${n}</h3><p>${zapped}${t}${s.map[tile] === 'v' && b !== 'T' ? ` ${hireNote(tile)}` : ''}</p></div>`; return;
   }
   const ask = buying ? `Tap a marked tile to place your ${T.UNITS[buying].name}. They can act next round.` : why || (hiring ? 'Who do you want to hire?' : hint());
   p.innerHTML = `<p id="hint">${ask}</p><div id="shop" class="cards ${hiring ? 'open' : ''} ${buying || why ? 'picked' : ''} ${s.allowed.length > 4 ? 'five' : ''}">${[...s.allowed].map(t => `<div class="card"><button class="buy" data-t="${t}" aria-pressed="${buying === t}" aria-disabled="${!!noHire(t)}" aria-label="Hire a ${T.UNITS[t].name} for ${T.UNITS[t].cost} gold">${A.sprite(t, 0)}<span>${t === 'A' ? 'Musket' : T.UNITS[t].name}</span><b>${buying === t ? 'Cancel' : `<span>Hire </span>${A.coin(13)}${T.UNITS[t].cost}`}</b></button><button class="about" data-about="${t}" aria-label="${T.UNITS[t].name} stats"><i>i</i></button></div>`).join('')}${hiresLeft()}</div>`;
@@ -550,7 +580,11 @@ $('next').onclick = () => { const l = s.units.filter(u => !u.side && canAct(u));
 $('end').onclick = () => {
   if (busy || s.side !== 0 || s.won !== null) return;
   const wet = s.units.filter(u => !u.side && atRisk(u)), n = wet.length;
-  if (!n) return enemyTurn();
+  if (!n) {
+    const lost = s.units.filter(u => !u.side && T.galeHits(s, u) >= u.hp);
+    if (!lost.length) return enemyTurn();
+    return ask(`<h2>The storm is about to hit</h2><p>${lost.length === 1 ? 'One of your units' : `${lost.length} of your units`}${lost.some(u => u.t === 'H') ? ', <b>including your captain</b>,' : ''} won’t survive ${s.gale.kind === 'bolt' ? 'the lightning' : 'the rogue wave'} if you end the turn now.</p><div class="stack"><button class="main" data-do="no">Go back</button><button class="soft" data-do="yes">End turn anyway</button></div>`, { no() {}, yes: () => enemyTurn() });
+  }
   ask(`<h2>${s.flood ? 'The shore is sinking' : 'The sea is coming back'}</h2><p>${n === 1 ? 'One of your units is' : `${n} of your units are`} still on the ${s.flood ? 'marked shore' : 'sand'}${wet.some(u => u.t === 'H') ? ', <b>including your captain</b>,' : ''} and will be swept away if you end the turn now.</p><div class="stack"><button class="main" data-do="no">Go back</button><button class="soft" data-do="yes">End turn anyway</button></div>`, { no() {}, yes: () => enemyTurn() });
 };
 
@@ -589,29 +623,43 @@ async function show(ev, id) {
     if (e.e === 'rise') { syncUnits(); SFX.splash(); for (const i of e.ids) els.get(i)?.querySelector('.body').animate([{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: calm ? 1 : 500 }); await wait(calm ? 40 : 520); }
     if (e.e === 'turn') { syncUnits(); float(e.at, 'Rises again', '#b6ff9c'); await wait(450); }
     if (e.e === 'sink') { SFX.tide(); buildBoard(); render(); toast('The sea takes the shore', 1300); await wait(1100); }
+    if (e.e === 'brew') { SFX.thunder(); $('sea').classList.add('brew'); toast({ bolt: 'Lightning is coming!', wave: 'A rogue wave is coming!', wet: 'Rain is coming!' }[e.kind], 1500); await wait(1300); }
+    if (e.e === 'gale') {
+      kind = 'gale'; $('sea').classList.remove('brew');
+      if (e.kind === 'bolt') {
+        toast('Lightning!', 1000); SFX.thunder(); if (!calm) { $('sea').classList.add('flash'); setTimeout(() => $('sea').classList.remove('flash'), 220); } // one soft flash, never a flicker
+        for (const i of e.tiles) { fx(i, '<path class="zap" d="M8-170L-12-70 3-76-8 0 16-88 1-82 20-170z" fill="#fff7b8" stroke="#ffc93c" stroke-width="3" stroke-linejoin="round"/>', 420, 0); boom(i); await wait(calm ? 20 : 120); }
+        await wait(350);
+      } else if (e.kind === 'wave') {
+        SFX.tide(); SFX.splash(); toast('Rogue wave!', 1100);
+        for (let i = 0; i < T.N; i++) if (T.bySea(s, i)) fx(i, '<path class="surge" d="M-26 14Q-24-14-4-16 10-16 12-6 4-10-1-4-4 4 8 8 20 10 26 14z" fill="#bff0ee" stroke="#fff" stroke-width="2"/>', 900, 0);
+        await wait(800);
+      } else { $('sea').classList.add('storm'); SFX.tide(); toast('The gunpowder is wet!', 1400); await wait(1100); }
+      for (const n of board.querySelectorAll('.gale')) n.remove(); // it has hit, so the warnings go
+    }
     if (e.e === 'stay') { SFX.tide(); render(); toast('The sea holds back a round', 1300); await wait(1000); }
     if (e.e === 'cast') { const shy = g.classList.contains('cloak'); kind = e.kind; SFX.cast(); if (g.classList.contains('cloak')) { if (kind !== 'tide') toast(`${T.SPECIALS[kind].name} from the jungle!`, 1000); } else float(e.from, powerName(kind), '#ffd35c'); g.classList.remove('primed'); await wait(420); if (kind === 'broadside') { boom(e.at); await wait(160); } if (kind === 'A') SFX.boom(); if (kind === 'N') { SFX.boom(); if (!shy) await lob(e.from, e.at); boom(e.at); await wait(120); } }
     if (e.e === 'fly') { $('army').append(g); g.classList.remove('cloak'); g.classList.add('air'); g.style.transform = spotOf(e.to); await wait(calm ? 40 : 520); g.classList.remove('air'); }
     if (e.e === 'push') { g.style.transform = spotOf(e.to); SFX.step(); await wait(200); veil(); }
-    if (e.e === 'hurt' && g) { SFX.hit(); float(e.at, `−${e.n}`); showHp(e.id, Math.max(0, g.dataset.hp - e.n)); shake(e.id); await wait(kind === 'broadside' || kind === 'N' ? 140 : 300); }
+    if (e.e === 'hurt' && g) { SFX.hit(); float(e.at, `−${e.n}`); showHp(e.id, Math.max(0, g.dataset.hp - e.n)); shake(e.id); await wait(kind === 'broadside' || kind === 'N' || kind === 'gale' ? 140 : 300); }
     if (e.e === 'hold') { float(e.at, 'Held', '#ffd35c'); await wait(250); }
     if (e.e === 'rally' && !g.classList.contains('cloak')) { SFX.take(); float(e.at, 'Go again', '#ffd35c'); await wait(350); }
     if (e.e === 'flip') { SFX.tide(); toast(`Next round: ${e.low ? 'low' : 'high'} tide`, 1300); render(); await wait(1200); }
     if (e.e === 'shot') { boom(e.to); await wait(180); }
-    if (e.e === 'die' && g) { SFX.die(); g.classList.add('gone'); await wait(260); }
+    if ((e.e === 'die' || e.e === 'struck') && g) { SFX.die(); g.classList.add('gone'); await wait(260); }
     if (e.e === 'drown' && g) { SFX.splash(); g.classList.add('sink', 'gone'); float(e.at, s.flood && e.side ? 'Swept away' : 'Drowned', '#bdeee6'); await wait(450); }
     if (e.e === 'swim' && g) { SFX.splash(); float(e.at, 'Swims home', '#bdeee6'); g.style.transform = spotOf(e.to); showHp(e.id, e.hp); await wait(450); }
-    if (e.e === 'take') { SFX.take(); for (const g of board.querySelectorAll(`[data-own="${e.at}"],[data-edge="${e.at}"]`)) g.setAttribute('class', e.side ? 'foe' : 'me'); await wait(180); }
+    if (e.e === 'take') { SFX.take(); for (const g of board.querySelectorAll(`[data-own="${e.at}"],[data-edge="${e.at}"]`)) g.setAttribute('class', e.side ? 'foe' : 'me'); if (e.fixed) { syncPorts(); float(e.at, 'Repaired', '#c9f7a5'); } await wait(e.fixed ? 400 : 180); }
     if (e.e === 'armor') { SFX.build(); syncPorts(); float(e.at, 'Armor Up!', '#ffd35c'); if (e.side) toast(`${s.names[1]} armored the fort`, 1300); await wait(500); }
     if (e.e === 'worn') { syncPorts(); float(e.at, 'Battery used up', '#ffd35c'); await wait(450); }
-    if (e.e === 'raze') { syncPorts(); float(e.at, 'Destroyed', '#ffd35c'); await wait(500); }
+    if (e.e === 'raze' || e.e === 'ruin') { if (e.at !== ev.find(x => x.e === 'cast')?.at) boom(e.at); syncPorts(); float(e.at, e.e === 'ruin' ? 'Destroyed for good' : 'Knocked out', '#ffd35c'); await wait(e.e === 'ruin' ? 800 : 500); }
     if (e.e === 'burn') { boom(e.at); syncPorts(); float(e.at, s.flood && T.at(s, e.at)?.side ? 'Burned' : '+3 gold', '#ffd35c'); await wait(350); }
     if (e.e === 'build') { SFX.build(); syncPorts(); float(e.at, T.BUILDS[e.b].name, '#ffd35c'); await wait(350); }
     if (e.e === 'buy') { SFX.buy(); syncUnits(); await wait(220); }
     if (e.e === 'heal' && !g?.classList.contains('cloak')) { float(e.at, `+${e.n}`, '#c9f7a5'); showHp(e.id, T.byId(s, e.id)?.hp ?? ''); }
     if (e.e === 'noheal' && !g?.classList.contains('cloak')) float(e.at, 'Hit: no healing', '#ff9d9d');
     if (e.e === 'settle') { SFX.take(); syncPorts(); float(e.at, e.side ? 'Rivals can hire here' : 'Hire here!', '#ffd35c'); await wait(500); }
-    if (e.e === 'chest') { SFX.chest(); toast(e.why ? `${e.side ? 'Your captain falls' : 'Rival captain falls'}: ${e.side ? 'they take' : 'you take'} 2 chests` : `${e.side ? 'Your rival digs' : 'You dig'} up ${e.n > 1 ? `${e.n} chests` : 'a chest'}`, e.why ? 1500 : 900); render(); await wait(e.why ? 1400 : 850); }
+    if (e.e === 'chest') { SFX.chest(); toast(e.why === 'all' ? `Every port: ${e.side ? 'your rival digs' : 'you dig'} up 2 chests` : e.why ? `${e.side ? 'Your captain falls' : 'Rival captain falls'}: ${e.side ? 'they take' : 'you take'} 2 chests` : `${e.side ? 'Your rival digs' : 'You dig'} up ${e.n > 1 ? `${e.n} chests` : 'a chest'}`, e.why ? 1500 : 900); render(); await wait(e.why ? 1400 : 850); }
     if (e.e === 'storm') { SFX.boom(); render(); toast('A storm hits!', 1600); await wait(1500); }
     if (e.e === 'tide') { SFX.tide(); board.classList.toggle('low', e.low); toast(e.low ? 'Low tide' : 'High tide', 1100); await wait(1000); }
   }

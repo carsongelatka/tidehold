@@ -7,7 +7,7 @@
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   const X = '<button type="button" class="shut" data-go="shut" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>';
   const FACE = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="8.500" r="5.500" fill="currentColor"/><path d="M2.500 24.500a10.500 9 0 0 1 21 0z" fill="currentColor"/></svg>';
-  let kit = null, user = null, saved = 'Saving…', view = 'up';
+  let fresh = false, kit = null, user = null, saved = 'Saving…', view = 'up';
 
   // Google's sign-in code is only downloaded when someone opens this box, or is already signed in.
   const load = () => kit ??= (async () => {
@@ -52,7 +52,9 @@
     fail: () => '<h2>Your account</h2><p>This couldn’t load. Check your connection and try again. You can keep playing, and your progress stays saved in this browser.</p><button class="main" data-go="again">Try again</button>',
     up: () => `<h2>Create an account</h2><p>Keep your stars, captain and perks on every device.</p>${google}<p class="or">or</p><form>${field('Pirate name', 'name="who" maxlength="20" autocomplete="nickname"')}${EMAIL}${field('Password (8 or more characters)', 'type="password" name="pass" minlength="8" maxlength="100" autocomplete="new-password"')}<p class="say" role="status"></p><button class="main">Create account</button></form><button class="link" data-go="in">I already have an account</button><p class="small">You must be 13 or older to create an account. ${PRIVACY}</p>`,
     in: () => `<h2>Sign in</h2>${google}<p class="or">or</p><form>${EMAIL}${field('Password', 'type="password" name="pass" maxlength="100" autocomplete="current-password"')}<p class="say" role="status"></p><button class="main">Sign in</button></form><button class="link" data-go="reset">I forgot my password</button><button class="link" data-go="up">Create an account</button>`,
-    me: () => `<h2>${esc(nameOf())}</h2><p class="mail">${esc(user.email || '')}</p><p class="tally"><b>${game.stars()} of 18 stars</b>${game.best() ? `<span>Outlast the Flood best: ${game.best()} waves</span><br>` : ''}<span id="saved" role="status">${saved}</span></p><p class="say" role="status"></p><button class="soft" data-go="out">Sign out</button><button class="link" data-go="bye">Delete my account</button><p class="small">${PRIVACY}</p>`,
+    me: () => `<h2>${esc(nameOf())}</h2><p class="mail">${esc(user.email || '')}</p><p class="tally"><b>${game.stars()} of 18 stars</b>${game.best() ? `<span>Outlast the Flood best: ${game.best()} waves</span><br>` : ''}<span id="saved" role="status">${saved}</span></p><p class="say" role="status"></p><button class="soft" data-go="name">Change pirate name</button><button class="soft" data-go="out">Sign out</button><button class="link" data-go="bye">Delete my account</button><p class="small">${PRIVACY}</p>`,
+    // Shown once to anyone new from Google, whose own name is used until they pick another, and from the account box at any time.
+    name: () => `<h2>${fresh ? 'Pick your pirate name' : 'Change your pirate name'}</h2><p>${byPassword() ? 'This is your name in Crabbeard.' : 'This is your name in Crabbeard. It doesn’t change your Google account.'}</p><form>${field('Pirate name', `name="who" maxlength="20" autocomplete="off" value="${fresh ? '' : esc([...nameOf()].slice(0, 20).join(''))}"`)}<p class="say" role="status"></p><button class="main">Save name</button></form><button class="soft" data-go="me">${fresh ? `Keep ${esc(nameOf())}` : 'Cancel'}</button>${fresh ? `<p class="small">You must be 13 or older to have an account. ${PRIVACY}</p>` : ''}`,
     bye: () => `<h2>Delete your account?</h2><p>This permanently deletes your account and the progress saved in it. It can’t be undone. This browser keeps its own copy of your stars.</p><form>${byPassword() ? field('Your password', 'type="password" name="pass" maxlength="100" autocomplete="current-password"') : '<p>Google will ask you to confirm it’s you.</p>'}<p class="say" role="status"></p><button class="main">Delete my account</button></form><button class="soft" data-go="me">Keep my account</button>`,
   };
   const byPassword = () => user.providerData.some(p => p.providerId === 'password');
@@ -64,8 +66,8 @@
     if (go === 'shut') return box.close();
     if (go === 'again') return enter();
     if (go === 'google') {
-      const from = view; let fresh = false; // Google makes an account for anyone new, even from the sign-in screen, so they get the notice there too
-      if (await attempt(async ({ a, auth }) => { const r = await a.signInWithPopup(auth, new a.GoogleAuthProvider()); fresh = !!a.getAdditionalUserInfo?.(r)?.isNewUser; }, 'Waiting for Google…')) { show('me'); if (fresh && from === 'in') say('Account created. You must be 13 or older to have one.'); }
+      fresh = false; // Google makes an account for anyone new, even from the sign-in screen
+      if (await attempt(async ({ a, auth }) => { const r = await a.signInWithPopup(auth, new a.GoogleAuthProvider()); fresh = !!a.getAdditionalUserInfo?.(r)?.isNewUser; }, 'Waiting for Google…')) { show(fresh ? 'name' : 'me'); if (fresh) q('[name=who]').focus(); fresh = false; }
       return;
     }
     if (go === 'out') { if (await attempt(({ a, auth }) => a.signOut(auth), 'Signing out…')) show('in'); return; }
@@ -73,13 +75,16 @@
       const mail = q('[name=email]'); if (!mail.value || !mail.checkValidity()) { say('Type your email above first, then press this again.'); return mail.focus(); }
       if (await attempt(({ a, auth }) => a.sendPasswordResetEmail(auth, mail.value), 'Sending…')) say('If that email has an account, a link to pick a new password is on its way. Check your spam folder too.'); return;
     }
-    show(go);
+    show(go); if (go === 'name') q('[name=who]').select();
   };
   box.addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target), mail = f.get('email')?.trim(), pass = f.get('pass');
     if (view === 'up') {
       const who = f.get('who').trim(); if (!who) return say('Type a pirate name first.');
       if (await attempt(async ({ a, auth }) => { const { user: u } = await a.createUserWithEmailAndPassword(auth, mail, pass); await a.updateProfile(u, { displayName: who }).catch(() => {}); paint(); }, 'Creating your account…')) show('me');
+    } else if (view === 'name') {
+      const who = f.get('who').trim(); if (!who) return say('Type a pirate name first.');
+      if (await attempt(async ({ a, auth }) => { await a.updateProfile(auth.currentUser, { displayName: who }); user = auth.currentUser; paint(); }, 'Saving…')) { show('me'); say(`You’re now ${who}.`); }
     } else if (view === 'in') { if (await attempt(({ a, auth }) => a.signInWithEmailAndPassword(auth, mail, pass), 'Signing in…')) show('me'); }
     else if (view === 'bye' && await attempt(async ({ a, d, auth, db }) => {
       const u = auth.currentUser;
