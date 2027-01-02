@@ -39,6 +39,9 @@ button:disabled{opacity:.45;cursor:default}
 #poster div{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));color:var(--ink);max-width:215px}
 #poster h1{font-size:clamp(46px,13vw,66px)}
 #poster p{font-weight:800;margin-top:4px;line-height:1.25}
+@media(max-width:759px){#poster .boat{transform:translate(38px,6px)}}
+@media(min-width:760px) and (max-aspect-ratio:3/2){#poster .boat{transform:translateX(-12px)}}
+@media(min-width:760px) and (max-aspect-ratio:1/1){#poster{background:#ff9160}#poster svg{inset:auto auto 0 -17%;width:134%;height:auto;aspect-ratio:400/340;overflow:visible}}
 #menu{padding:14px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #menu>div{display:grid;gap:11px;max-width:600px;margin-inline:auto}
 #play{min-height:56px;font-size:22px}
