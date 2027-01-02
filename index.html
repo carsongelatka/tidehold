@@ -265,11 +265,22 @@ dialog .soft{background:#e2c78c;color:var(--ink)}
 </main>
 
 <dialog id="box"></dialog>
-<script src="engine.js"></script>
-<script src="art.js"></script>
-<script src="game.js"></script>
-<script src="reviews.js"></script>
-<script src="tutorial.js"></script>
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script src="engine.js?v=b5ec47c042"></script>
+<script src="art.js?v=b5ec47c042"></script>
+<script src="game.js?v=b5ec47c042"></script>
+<script src="reviews.js?v=b5ec47c042"></script>
+<script src="tutorial.js?v=b5ec47c042"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// If the browser opened an older saved copy, load the new one. Never during a battle or while a box is open.
+{
+  const MINE = 'b5ec47c042', check = async () => {
+    try {
+      const { version } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
+      if (!version || version === MINE || sessionStorage.getItem('updated') === version) return;
+      if (document.getElementById('game').hidden && !document.querySelector('dialog[open]')) { sessionStorage.setItem('updated', version); location.reload(); }
+    } catch {}
+  };
+  check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}</script>
 </body>
 </html>
