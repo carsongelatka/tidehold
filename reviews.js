@@ -1,7 +1,7 @@
-// Player reviews for the website, kept in a free Firebase database. PROJECT is the Firebase project ID, which is safe to be public.
+// Player reviews for the website, kept in a free Firebase database. The Firebase project ID comes from firebase.json and is safe to be public.
 // New reviews stay hidden until someone sets "approved" to true in the Firebase console.
 {
-  const PROJECT = '';
+  const PROJECT = 'crabbeard-c9b98';
   const BASE = globalThis.REVIEWS_TEST_URL || 'https://firestore.googleapis.com/v1', open = PROJECT || globalThis.REVIEWS_TEST_URL;
   const DOCS = `${BASE}/projects/${PROJECT}/databases/(default)/documents`, SENT = 'crabbeard-reviewed';
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -24,7 +24,7 @@
       <fieldset><legend>Your rating</legend>${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="n" id="n${n}" value="${n}" required><label for="n${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</label>`).join('')}</fieldset>
       <label>Your review<textarea name="text" rows="3" maxlength="400" required></textarea></label>
       <label>Name to show (optional)<input name="who" maxlength="24" autocomplete="off"></label>
-      <p>Reviews are public once they’ve been checked, so leave out personal details.</p>
+      <p>Reviews are public once they’ve been checked, so leave out personal details. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       <p class="say" role="status"></p><button class="main">Send review</button></form><section></section><button class="soft" data-close>Close</button>`
       : '<h2>Leave a Review</h2><p>Reviews open soon. Play a few islands first, then come back and tell us what you think.</p><button class="soft" data-close>Close</button>';
     box.querySelector('[data-close]').onclick = () => box.close(); box.showModal();

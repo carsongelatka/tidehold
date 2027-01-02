@@ -20,6 +20,17 @@ const UNITS = {
   N: { name: 'Cannon', cost: 10, hp: 6, atk: 5, mv: 1, rng: 0, note: 'Fires anywhere on the map, then has to reload. Can’t hit back when attacked.' },
   H: { name: 'Captain', cost: 18, hp: 16, atk: 6, mv: 3, rng: 1, note: 'Lose your captain and the rivals take 2 chests.' },
 };
+// Outlast the Flood: the crew of the dead. They wade through the sea at any tide, and have no specials.
+const UNDEAD = {
+  Z: { name: 'Deckhand', hp: 6, atk: 4, mv: 1, rng: 1, note: 'Slow, but there are always more.' },
+  Q: { name: 'Bilge Runner', hp: 4, atk: 3, mv: 3, rng: 1, note: 'Fast. Slips through gaps to reach your fort.' },
+  B: { name: 'Bloated Bosun', hp: 16, atk: 6, mv: 1, rng: 1, note: 'Too heavy to shove.' },
+  D: { name: 'Dread Captain', hp: 22, atk: 6, mv: 2, rng: 1, note: 'Leads every fifth wave. Too heavy to shove.' },
+};
+const FLOOD = { first: 4, gap: 3, every: 2, bounty: { Z: 1, Q: 1, B: 3, D: 8 }, most: 18, base: 0, grow: 1.1, rush: .16, tough: { hp: 3, atk: 1 }, cost: { Z: 1, Q: 1.5, B: 3 } };
+// Every fifth wave the dead grow stronger.
+const deadStats = wave => Object.fromEntries(Object.entries(UNDEAD).map(([t, d]) => { const k = Math.floor(wave / 5); return [t, { ...d, hp: d.hp + k * FLOOD.tough.hp, atk: d.atk + k * FLOOD.tough.atk }]; }));
+const wades = t => t === 'C' || t in UNDEAD;
 const SPECIALS = {
   S: { name: 'Shove', wait: 3, text: 'Deal 2 and push an enemy back a tile. In the sea, it drowns. Fails on Crabs, captains, forts, batteries and anyone healthier than you.' },
   A: { name: 'Aimed shot', wait: 3, text: 'Hit an enemy up to 3 tiles away for 1 extra damage, ignoring cover. Only if the Musketeer hasn’t moved.' },
@@ -125,6 +136,50 @@ function newGame(o) {
   s.units.forEach(u => { u.moved = u.done = false; u.was = u.at; });
   return s;
 }
+// Outlast the Flood. Your fort stands in the middle of a round island, and the undead come from every side.
+// sink lists the stretches of shore the sea will take, in order; the next one goes at the end of round sinkAt.
+function newFlood(captain = 'broadside', rnd = Math.random) {
+  const mid = 29, ring = n => XY.map((_, i) => i).filter(i => DIST[mid][i] === n).sort((a, b) => turn(a) - turn(b)), turn = i => { const [q, r] = cube(XY[i]), [p, t] = cube(XY[mid]); return Math.atan2((r - t) * .866, q - p + (r - t) / 2); };
+  const two = ring(2), three = ring(3), m = XY.map((_, i) => DIST[mid][i] > 3 ? '.' : 'g'), any = l => l[Math.floor(rnd() * l.length)];
+  m[mid] = 'K';
+  for (const [l, n] of [[two, 2], [three, 2]]) for (let k = 0; k < n; k++) m[any(l.filter(i => m[i] === 'g' && !m.some((c, j) => c === 'v' && DIST[i][j] < 3)))] = 'v';
+  for (const [l, n] of [[two, 2], [three, 3]]) for (let k = 0; k < n; k++) m[any(l.filter(i => m[i] === 'g'))] = 'h';
+  // Each ring goes in three stretches, from a random starting point and in a random order.
+  const cut = l => { const k = Math.floor(rnd() * l.length), r = [...l.slice(k), ...l.slice(0, k)], n = l.length / 3, a = [0, 1, 2].map(x => r.slice(x * n, x * n + n)); return a.map(x => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]); };
+  const s = newGame({ name: 'Outlast the Flood', map: m.join(''), tide: 'H', units: 'SARCN', build: true, skill: 2, gold: 10, par: 0, captain: [captain, captain], names: [CAPTAINS[captain], 'The undead'] });
+  s.units = s.units.filter(u => !u.side); s.keep = [mid, -1];
+  Object.assign(s, { flood: true, sink: [...cut(three), ...cut(two)], sinkAt: FLOOD.first, wave: 0, owing: [] }); s.stats[1] = deadStats(0);
+  rise(s, [], rnd); return s;
+}
+// The next wave comes out of the water, as far from your crew as it can. Any that don't fit wait for the next round.
+function rise(s, ev, rnd) {
+  const w = ++s.wave, list = w % 5 ? [] : ['D']; let pay = FLOOD.base + w * FLOOD.grow + w * w * FLOOD.rush - list.length * 5;
+  if (w % 5 === 0) { s.stats = [s.stats[0], deadStats(w)]; ev.push({ e: 'stronger' }); }
+  while (pay >= 1) { const can = ['Z', ...(w > 1 ? ['Q'] : []), ...(w > 3 ? ['B'] : [])].filter(t => FLOOD.cost[t] <= pay), t = rnd() < .45 ? 'Z' : can[Math.floor(rnd() * can.length)]; list.push(t); pay -= FLOOD.cost[t]; }
+  s.owing = [...s.owing, ...list]; ev.push({ e: 'wave', n: w }); wadeIn(s, ev, rnd);
+}
+function wadeIn(s, ev, rnd) {
+  const ids = [], left = [];
+  for (const t of s.owing) {
+    const gap = i => Math.min(9, ...s.units.filter(u => !u.side).map(u => DIST[i][u.at])), free = XY.map((_, i) => i).filter(i => s.map[i] === '.' && !at(s, i) && DIST[s.keep[0]][i] > 2 && gap(i) > 1);
+    if (!free.length || s.units.filter(u => u.side).length >= FLOOD.most) { left.push(t); continue; }
+    const far = free.filter(i => gap(i) > 2), l = far.length ? far : free; ids.push(add(s, 1, t, l[Math.floor(rnd() * l.length)]).id);
+  }
+  s.owing = left; if (ids.length) ev.push({ e: 'rise', ids });
+}
+// The end of a round on the island: the sea may take a stretch of shore, then the next wave may come.
+function swell(s, ev, rnd = Math.random) {
+  if (s.sink.length && s.round >= s.sinkAt) {
+    const gone = s.sink[0]; s.sink = s.sink.slice(1); s.sinkAt = s.round + FLOOD.gap;
+    s.map = [...s.map].map((c, i) => gone.includes(i) ? '.' : c).join('');
+    for (const i of gone) for (const k of ['own', 'since', 'built', 'fuse']) delete s[k][i];
+    for (const u of [...s.units]) if (gone.includes(u.at) && !wades(u.t)) lose(s, u, ev, 'drown');
+    ev.push({ e: 'sink', tiles: gone });
+  }
+  s.round++;
+  if (s.round % FLOOD.every === 1) rise(s, ev, rnd); else if (s.owing.length) wadeIn(s, ev, rnd);
+}
+const sinksSoon = (s, i) => !!s.flood && s.sink.length > 0 && s.round >= s.sinkAt - 1 && s.sink[0].includes(i);
 const st = (s, u) => s.stats[u.side][u.t];
 // A port held for this many rounds in a row lets its owner hire there. Losing it starts the count again.
 const SETTLE = 3;
@@ -140,14 +195,14 @@ const isLow = (s, round = s.round) => (s.tide[(round - 1) % s.tide.length] === '
 const floodsAfter = (s, round = s.round) => isLow(s, round) && !isLow(s, round + 1);
 const at = (s, i) => s.units.find(u => u.at === i);
 const byId = (s, id) => s.units.find(u => u.id === id);
-const canStand = (s, t, i, low = isLow(s)) => s.map[i] !== '~' && (s.map[i] !== '.' || low || t === 'C');
+const canStand = (s, t, i, low = isLow(s)) => s.map[i] !== '~' && (s.map[i] !== '.' || low || wades(t));
 const isSea = (s, i, low = isLow(s)) => i === -1 || s.map[i] === '~' || (s.map[i] === '.' && !low);
 const ports = (s, side) => Object.values(s.own).filter(o => o === side).length;
 const income = (s, side) => { let n = 3 + s.bonus[side] - (side && s.skill === 1 ? EASY.less : 0); for (const i in s.own) if (s.own[i] === side) n += s.built[i] === 'M' ? 4 : 2; return n; };
 // From round 12 a storm forces the battle to a finish: double chests, the bigger crew wins port ties, and nobody heals.
-const stormy = (s, r = s.round) => r >= STORM;
+const stormy = (s, r = s.round) => !s.flood && r >= STORM;
 const crew = (s, k) => s.units.filter(u => u.side === k).length + (s.unseen?.[1 - k] || 0);
-const ahead = s => { const d = ports(s, 0) - ports(s, 1) || (stormy(s) ? crew(s, 0) - crew(s, 1) : 0); return d > 0 ? 0 : d < 0 ? 1 : null; };
+const ahead = s => { if (s.flood) return null; const d = ports(s, 0) - ports(s, 1) || (stormy(s) ? crew(s, 0) - crew(s, 1) : 0); return d > 0 ? 0 : d < 0 ? 1 : null; };
 
 // ---- Jungle ----
 // A unit of `side` on tile i can't be seen while it is in jungle with no rival next to it.
@@ -187,7 +242,7 @@ function pathTo(s, u, to) {
   return p;
 }
 
-const cover = (s, u, i) => s.built[i] === 'F' ? 3 : ({ h: 2, K: 2, v: 1, '.': u.t === 'C' ? 0 : -1 })[s.map[i]] || 0;
+const cover = (s, u, i) => s.built[i] === 'F' ? 3 : ({ h: 2, K: 2, v: 1, '.': wades(u.t) ? 0 : -1 })[s.map[i]] || 0;
 // How far a unit can attack from a tile: Musketeers see further from the rocks.
 // One that covers more than a tile in a turn (`ran`) can't shoot until its next.
 const range = (s, u, i = u.at) => u.t === 'A' && (u.ran || DIST[u.at][i] > 1) ? 0 : st(s, u).rng + (u.t === 'A' && s.map[i] === 'h' ? 1 : 0);
@@ -204,7 +259,7 @@ function forecast(s, a, b, from = a.at) {
 
 // ---- Specials ----
 const special = (s, u) => u.t === 'H' ? s.captain[u.side] : u.t;
-const heldFast = (s, v) => v.t === 'C' || v.t === 'H' || s.map[v.at] === 'K' || s.built[v.at] === 'F';
+const heldFast = (s, v) => 'CHBD'.includes(v.t) || s.map[v.at] === 'K' || s.built[v.at] === 'F';
 // Tiles the unit's special can be aimed at if it stood on `from`.
 function aims(s, u, from = u.at, moved = u.moved) {
   if (u.cd || u.done) return [];
@@ -215,6 +270,7 @@ function aims(s, u, from = u.at, moved = u.moved) {
   if (k === 'R') return moved || u.held ? [] : XY.map((_, i) => i).filter(i => i !== u.at && DIST[from][i] <= 4 && s.map[i] !== 'K' && s.map[i] !== 'j' && canStand(s, 'R', i) && !at(s, i));
   if (k === 'N') return moved || from !== u.at ? [] : [...foes.map(v => v.at), ...Object.keys(s.own).map(Number).filter(i => s.own[i] !== u.side && !at(s, i))];
   if (k === 'broadside') return foes.filter(v => DIST[from][v.at] <= 3).map(v => v.at);
+  if (k === 'tide' && s.flood && !s.sink.length) return []; // nothing left to hold back
   if (k === 'rally') return s.units.filter(v => v.side === u.side && v.id !== u.id && v.done && DIST[from][v.at] <= 2).map(v => v.at);
   return [from];
 }
@@ -259,7 +315,10 @@ function lose(s, u, ev, e) {
     if (home !== undefined) { s.swim[u.side]--; const was = u.at; u.at = home; u.hp = Math.ceil(u.hp / 2); u.moved = u.done = true; ev.push({ e: 'swim', id: u.id, at: was, to: home, hp: u.hp }); return; }
   }
   s.units.splice(s.units.indexOf(u), 1); s.lost[u.side]++; s.fallen[u.side] += u.t; ev.push({ e, id: u.id, at: u.at, side: u.side });
-  if (u.t === 'H') chest(s, 1 - u.side, 2, ev, 'captain');
+  if (s.flood) {
+    // The dead pay a bounty. Crew they bring down rise again on their side, except inside the fort.
+    if (u.side) s.gold[0] += FLOOD.bounty[u.t]; else if (e === 'die' && u.at !== s.keep[0]) ev.push({ e: 'turn', id: add(s, 1, 'Z', u.at).id, at: u.at });
+  } else if (u.t === 'H') chest(s, 1 - u.side, 2, ev, 'captain');
 }
 // Only a rival's hits stop a unit from healing, not its own side's blast.
 function hurt(s, id, n, ev, by = -1) { const v = byId(s, id); v.hp -= n; if (v.side !== by) v.hit = true; ev.push({ e: 'hurt', id, n, at: v.at }); if (v.hp <= 0) lose(s, v, ev, 'die'); }
@@ -298,7 +357,8 @@ function resolve(s, a, quiet, dark) {
     if (k === 'R') { ev.push({ e: 'fly', id: u.id, to: a.at }); u.at = a.at; u.moved = true; arrive(s, u, ev); return ev; }
     u.moved = u.done = true;
     if (k === 'rally') { v.moved = v.done = v.ran = false; ev.push({ e: 'rally', id: v.id, at: v.at }); }
-    if (k === 'tide') { s.flips[s.round + 1] = !s.flips[s.round + 1]; ev.push({ e: 'flip', low: isLow(s, s.round + 1) }); }
+    if (k === 'tide' && s.flood) { s.sinkAt++; ev.push({ e: 'stay', at: u.at }); }
+    else if (k === 'tide') { s.flips[s.round + 1] = !s.flips[s.round + 1]; ev.push({ e: 'flip', low: isLow(s, s.round + 1) }); }
     if (p.raze) { delete s.own[a.at]; delete s.since[a.at]; delete s.built[a.at]; ev.push({ e: 'raze', at: a.at }); }
     if (p.sea) lose(s, v, ev, 'drown');
     else {
@@ -330,16 +390,19 @@ function endTurn(s) {
     if (floodsAfter(s)) for (const u of [...s.units]) if (s.map[u.at] === '.' && u.t !== 'C') { lose(s, u, ev, 'drown'); if (s.won !== null) return ev; }
     const lead = ahead(s);
     if (lead !== null) { chest(s, lead, stormy(s) ? 2 : 1, ev); if (s.won !== null) return ev; }
+    if (s.flood) swell(s, ev); else {
     const was = isLow(s); s.round++; if (was !== isLow(s)) ev.push({ e: 'tide', low: isLow(s) }); if (s.round === STORM) ev.push({ e: 'storm' });
+    }
   }
   s.side = 1 - me;
   if (s.round > 1) s.gold[s.side] += income(s, s.side);
   for (const u of s.units) if (u.side === s.side) {
+    if (u.t in UNDEAD) u.rest = false; // the dead don't heal
     if (u.rest && u.hit && !stormy(s) && u.hp < st(s, u).hp && (s.map[u.at] === 'v' || u.at === s.keep[u.side])) ev.push({ e: 'noheal', id: u.id, at: u.at });
     if (u.rest && !u.hit && !stormy(s)) { const home = s.map[u.at] === 'v' || u.at === s.keep[u.side], n = Math.min((home ? 4 : 2) + (s.perks[u.side].includes('rum') ? 2 : 0), st(s, u).hp - u.hp); if (n > 0) { u.hp += n; ev.push({ e: 'heal', id: u.id, at: u.at, n }); } }
     u.moved = u.done = u.rest = u.hit = false; u.was = u.at; if (u.cd) u.cd--;
   }
-  for (const k in s.own) if (s.own[k] === s.side && s.round - s.since[k] === SETTLE && s.built[k] !== 'T') ev.push({ e: 'settle', at: +k, side: s.side });
+  for (const k in s.own) if (s.own[k] === s.side && s.round - s.since[k] === SETTLE && s.built[k] !== 'T' && !(s.flood && s.side)) ev.push({ e: 'settle', at: +k, side: s.side });
   const near = (i, n) => s.units.filter(w => w.side !== s.side && DIST[i][w.at] <= n && !hidden(s, w)).sort((a, b) => a.hp - b.hp || a.id - b.id);
   const fire = (from, v, n) => { ev.push({ e: 'shot', from, to: v.at }); hurt(s, v.id, Math.min(n, v.hp), ev); };
   for (const k in s.built) if (s.built[k] === 'F' && s.own[k] === s.side && s.won === null) {
@@ -353,7 +416,7 @@ function endTurn(s) {
 // ---- AI ----
 // Tide on the other side's next turn: the rival moves second, so the round turns over after it.
 const replyRound = s => s.side === 0 ? s.round : s.round + 1;
-const WORTH = { S: 4, A: 5, R: 7, C: 10, N: 9, H: 20 };
+const WORTH = { S: 4, A: 5, R: 7, C: 10, N: 9, H: 20, Z: 3, Q: 3, B: 8, D: 16 };
 function threats(s, side) {
   const low = isLow(s, side === s.side ? s.round : replyRound(s)), hurt = Array(N).fill(0), walk = new Set(), shove = new Set();
   for (const u of s.units) if (u.side === side) {
@@ -500,8 +563,24 @@ function rate(s, side) {
   for (const k of [0, 1]) if (s.armor[k]) v += k === side ? 4 : -4;
   return v + (s.loot[side] - s.loot[1 - side]) * 3 + (s.gold[side] - s.gold[1 - side]) * .7;
 }
+// The undead head for the fort by the shortest way through land or sea, and go for anyone within reach on the way.
+function prowl(s, rnd) {
+  const t = clone(s), out = [], home = s.keep[0], road = roads(t.map).crab;
+  for (const { id } of t.units.filter(u => u.side).sort((a, b) => road[a.at][home] - road[b.at][home])) {
+    const u = byId(t, id); if (!u || u.done) continue;
+    let best = null;
+    for (const k in reach(t, u)) {
+      const to = +k, base = to === home ? 999 : -1.5 * road[to][home] + (t.own[to] === 0 ? 1 : 0) + rnd() * .6;
+      if (!best || base > best.score) best = { score: base, to };
+      if (to !== home) for (const v of t.units) if (!v.side && DIST[to][v.at] === 1) { const g = forecast(t, u, v, to), score = base + 5 + g.deal * .4 + (g.kills ? 4 : 0); if (score > best.score) best = { score, to, hit: v.id }; }
+    }
+    for (const a of [...(best.to !== u.at ? [{ k: 'move', u: id, to: best.to }] : []), ...(best.hit ? [{ k: 'hit', u: id, v: best.hit }] : [])]) { out.push(a); act(t, a, true); if (t.won !== null) return out; }
+  }
+  return out;
+}
 // Skill 1 plays loosely and holds back, 1.5 only plays loosely, 2 plays its best guess, 3 tries many turns and imagines the answer to each.
 function think(s, skill = s.skill, rnd = Math.random, limit = 450) {
+  if (s.flood && s.side === 1) return prowl(s, rnd);
   const start = performance.now(); s = view(s, s.side);
   if (skill === 1) { const t = clone(s); t.allowed = t.allowed.replace('N', ''); return greedy(t, rnd, 5, .35, false, true); }
   if (skill === 1.5) return greedy(clone(s), rnd, 5, .35, false);
@@ -524,5 +603,5 @@ const MODES = {
   hard: ['Hard', 'Rivals are smarter from the start, and later ones earn extra gold.', [[2, 0], [3, 0], [3, 0], [3, 2], [3, 2], [3, 2]]],
 };
 const rivalAt = (level, mode) => { const [skill, bonus] = MODES[mode][2][level]; return { skill, bonus }; };
-globalThis.Tide = { ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
+globalThis.Tide = { UNDEAD, FLOOD, newFlood, deadStats, sinksSoon, wades, ARMOR, BATTERY, armorCost, canArmor, MODES, rivalAt, SETTLE, settles, EASY, range, statsWith, healing, stormy, STORM, XY, N, DIST, NEAR, BEYOND, UNITS, SPECIALS, CAPTAINS, BUILDS, PERKS, CAP, GOAL, LEVELS, ports, ahead, expand, randomMap, roads, newGame, st, clone, isLow, floodsAfter, at, byId, canStand, isSea, income, reach, pathTo, cover, concealed, hidden, sees, view, forecast, special, aims, preview, buildCost, canBuild, spots, canBuy, act, endTurn, think, threats };
 }
