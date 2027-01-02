@@ -136,7 +136,7 @@ function crewList() {
   { no() {}, pick() { choosePerk(); return 'stay'; }, fresh() { ask('<h2>New voyage?</h2><p>You pick a new captain and start again from First Sands with no perks. Your stars stay.</p><div class="stack"><button class="main" data-do="yes">New voyage</button><button class="soft" data-do="no">Keep this one</button></div>', { yes() { chooseCaptain(); return 'stay'; }, no() {} }); return 'stay'; } });
 }
 function rules() {
-  ask(`<h2>How to play</h2><p>Win by storming the enemy fort, or by filling your hold with ${T.GOAL} treasure chests. Each round, whoever holds more ports digs up one chest.</p>
+  ask(`<h2>How to play</h2><button class="soft" id="watch">▶ Watch the video (1:38)</button><p>Win by storming the enemy fort, or by filling your hold with ${T.GOAL} treasure chests. Each round, whoever holds more ports digs up one chest.</p>
     <h3>The tide</h3><p>Shoals are open water at high tide and dry sand at low tide. The chart at the top shows the next eight rounds. Anyone still on the sand when the sea returns drowns, except Crabs.</p>
     <h3>The storm</h3><p>A storm hits in round ${T.STORM} to force a finish. From then on, whoever holds more ports digs up 2 chests a round. If ports are tied, the bigger crew gets them. Nobody heals in the storm.</p>
     <h3>Difficulty</h3><p>Pick Easy, Medium or Hard on the title screen, any time. It applies to the next island you start. Stars and perks carry over between them.</p>
